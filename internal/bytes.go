@@ -61,6 +61,11 @@ func (s *BytesServer) Upload(ctx context.Context, req *proto.UploadRequest) (*pr
 
 	// Extract photo metadata from EXIF data
 	photoMetadata := ExtractPhotoMetadata(data, objectID)
+	width, height, iso, err := photoMetadata.ProtoInt32Fields()
+	if err != nil {
+		recordError(ctx, "Upload", codes.InvalidArgument)
+		return nil, status.Errorf(codes.InvalidArgument, "invalid photo metadata: %v", err)
+	}
 
 	bucket := s.GCSClient.Bucket(s.BucketName)
 	obj := bucket.Object(objectID)
@@ -149,14 +154,14 @@ func (s *BytesServer) Upload(ctx context.Context, req *proto.UploadRequest) (*pr
 		HasLocation:      photoMetadata.HasLocation,
 		DateTaken:        photoMetadata.FormatDateTaken(),
 		HasDateTaken:     photoMetadata.HasDateTaken,
-		Width:            int32(photoMetadata.Width),
-		Height:           int32(photoMetadata.Height),
+		Width:            width,
+		Height:           height,
 		HasDimensions:    photoMetadata.HasDimensions,
 		OriginalFilename: photoMetadata.OriginalFilename,
 		CameraMake:       photoMetadata.CameraMake,
 		CameraModel:      photoMetadata.CameraModel,
 		FocalLength:      photoMetadata.FocalLength,
-		Iso:              int32(photoMetadata.ISO),
+		Iso:              iso,
 		Aperture:         photoMetadata.Aperture,
 		ExposureTime:     photoMetadata.ExposureTime,
 		LensModel:        photoMetadata.LensModel,
@@ -358,6 +363,11 @@ func (s *BytesServer) Download(ctx context.Context, req *proto.DownloadRequest) 
 
 	// Parse stored metadata from GCS object attributes
 	photoMetadata := ParseGCSMetadata(attrs.Metadata)
+	width, height, iso, err := photoMetadata.ProtoInt32Fields()
+	if err != nil {
+		recordError(ctx, "Download", codes.Internal)
+		return nil, status.Errorf(codes.Internal, "invalid stored photo metadata: %v", err)
+	}
 
 	// Strip GPS location from image if requested
 	if stripLocation {
@@ -402,14 +412,14 @@ func (s *BytesServer) Download(ctx context.Context, req *proto.DownloadRequest) 
 		HasLocation:      photoMetadata.HasLocation,
 		DateTaken:        photoMetadata.FormatDateTaken(),
 		HasDateTaken:     photoMetadata.HasDateTaken,
-		Width:            int32(photoMetadata.Width),
-		Height:           int32(photoMetadata.Height),
+		Width:            width,
+		Height:           height,
 		HasDimensions:    photoMetadata.HasDimensions,
 		OriginalFilename: photoMetadata.OriginalFilename,
 		CameraMake:       photoMetadata.CameraMake,
 		CameraModel:      photoMetadata.CameraModel,
 		FocalLength:      photoMetadata.FocalLength,
-		Iso:              int32(photoMetadata.ISO),
+		Iso:              iso,
 		Aperture:         photoMetadata.Aperture,
 		ExposureTime:     photoMetadata.ExposureTime,
 		LensModel:        photoMetadata.LensModel,
@@ -507,6 +517,11 @@ func (s *BytesServer) StreamingUpload(stream grpc.ClientStreamingServer[proto.St
 
 	// Extract photo metadata from EXIF data
 	photoMetadata := ExtractPhotoMetadata(allData, objectID)
+	width, height, iso, err := photoMetadata.ProtoInt32Fields()
+	if err != nil {
+		recordError(ctx, "StreamingUpload", codes.InvalidArgument)
+		return status.Errorf(codes.InvalidArgument, "invalid photo metadata: %v", err)
+	}
 
 	bucket := s.GCSClient.Bucket(s.BucketName)
 	obj := bucket.Object(objectID)
@@ -603,14 +618,14 @@ func (s *BytesServer) StreamingUpload(stream grpc.ClientStreamingServer[proto.St
 		HasLocation:      photoMetadata.HasLocation,
 		DateTaken:        photoMetadata.FormatDateTaken(),
 		HasDateTaken:     photoMetadata.HasDateTaken,
-		Width:            int32(photoMetadata.Width),
-		Height:           int32(photoMetadata.Height),
+		Width:            width,
+		Height:           height,
 		HasDimensions:    photoMetadata.HasDimensions,
 		OriginalFilename: photoMetadata.OriginalFilename,
 		CameraMake:       photoMetadata.CameraMake,
 		CameraModel:      photoMetadata.CameraModel,
 		FocalLength:      photoMetadata.FocalLength,
-		Iso:              int32(photoMetadata.ISO),
+		Iso:              iso,
 		Aperture:         photoMetadata.Aperture,
 		ExposureTime:     photoMetadata.ExposureTime,
 		LensModel:        photoMetadata.LensModel,
@@ -789,6 +804,10 @@ func (s *BytesServer) uploadSingleFile(
 
 	// Extract photo metadata from EXIF data.
 	photoMetadata := ExtractPhotoMetadata(data, objectID)
+	width, height, iso, err := photoMetadata.ProtoInt32Fields()
+	if err != nil {
+		return failResult("invalid photo metadata: %v", err)
+	}
 
 	bucket := s.GCSClient.Bucket(s.BucketName)
 	obj := bucket.Object(objectID)
@@ -875,14 +894,14 @@ func (s *BytesServer) uploadSingleFile(
 		HasLocation:      photoMetadata.HasLocation,
 		DateTaken:        photoMetadata.FormatDateTaken(),
 		HasDateTaken:     photoMetadata.HasDateTaken,
-		Width:            int32(photoMetadata.Width),
-		Height:           int32(photoMetadata.Height),
+		Width:            width,
+		Height:           height,
 		HasDimensions:    photoMetadata.HasDimensions,
 		OriginalFilename: photoMetadata.OriginalFilename,
 		CameraMake:       photoMetadata.CameraMake,
 		CameraModel:      photoMetadata.CameraModel,
 		FocalLength:      photoMetadata.FocalLength,
-		Iso:              int32(photoMetadata.ISO),
+		Iso:              iso,
 		Aperture:         photoMetadata.Aperture,
 		ExposureTime:     photoMetadata.ExposureTime,
 		LensModel:        photoMetadata.LensModel,
@@ -999,6 +1018,11 @@ func (s *BytesServer) streamDownloadDirect(
 	// Compute MD5 hash from stored attributes (GCS stores MD5 hash)
 	md5HashBase64 := base64.StdEncoding.EncodeToString(attrs.MD5)
 
+	width, height, iso, err := photoMetadata.ProtoInt32Fields()
+	if err != nil {
+		return status.Errorf(codes.Internal, "invalid stored photo metadata: %v", err)
+	}
+
 	// Send metadata as the first message
 	photo := &proto.Photo{
 		ObjectId:         objectID,
@@ -1013,14 +1037,14 @@ func (s *BytesServer) streamDownloadDirect(
 		HasLocation:      photoMetadata.HasLocation,
 		DateTaken:        photoMetadata.FormatDateTaken(),
 		HasDateTaken:     photoMetadata.HasDateTaken,
-		Width:            int32(photoMetadata.Width),
-		Height:           int32(photoMetadata.Height),
+		Width:            width,
+		Height:           height,
 		HasDimensions:    photoMetadata.HasDimensions,
 		OriginalFilename: photoMetadata.OriginalFilename,
 		CameraMake:       photoMetadata.CameraMake,
 		CameraModel:      photoMetadata.CameraModel,
 		FocalLength:      photoMetadata.FocalLength,
-		Iso:              int32(photoMetadata.ISO),
+		Iso:              iso,
 		Aperture:         photoMetadata.Aperture,
 		ExposureTime:     photoMetadata.ExposureTime,
 		LensModel:        photoMetadata.LensModel,
@@ -1110,6 +1134,11 @@ func (s *BytesServer) streamDownloadWithLocationStripped(
 	md5Hash := md5.Sum(strippedData)
 	md5HashBase64 := base64.StdEncoding.EncodeToString(md5Hash[:])
 
+	width, height, iso, err := photoMetadata.ProtoInt32Fields()
+	if err != nil {
+		return status.Errorf(codes.Internal, "invalid stored photo metadata: %v", err)
+	}
+
 	// Send metadata as the first message
 	photo := &proto.Photo{
 		ObjectId:         objectID,
@@ -1124,14 +1153,14 @@ func (s *BytesServer) streamDownloadWithLocationStripped(
 		HasLocation:      photoMetadata.HasLocation,
 		DateTaken:        photoMetadata.FormatDateTaken(),
 		HasDateTaken:     photoMetadata.HasDateTaken,
-		Width:            int32(photoMetadata.Width),
-		Height:           int32(photoMetadata.Height),
+		Width:            width,
+		Height:           height,
 		HasDimensions:    photoMetadata.HasDimensions,
 		OriginalFilename: photoMetadata.OriginalFilename,
 		CameraMake:       photoMetadata.CameraMake,
 		CameraModel:      photoMetadata.CameraModel,
 		FocalLength:      photoMetadata.FocalLength,
-		Iso:              int32(photoMetadata.ISO),
+		Iso:              iso,
 		Aperture:         photoMetadata.Aperture,
 		ExposureTime:     photoMetadata.ExposureTime,
 		LensModel:        photoMetadata.LensModel,

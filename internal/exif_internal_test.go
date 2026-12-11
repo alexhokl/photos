@@ -1,6 +1,8 @@
 package internal
 
 import (
+	"math"
+	"strings"
 	"testing"
 	"time"
 )
@@ -874,5 +876,72 @@ func TestExtractPhotoMetadata_EmptyData(t *testing.T) {
 	}
 	if result.LensModel != "" {
 		t.Errorf("LensModel should be empty for empty data, got %q", result.LensModel)
+	}
+}
+
+func TestPhotoMetadataInfo_ProtoInt32Fields(t *testing.T) {
+	tests := []struct {
+		name       string
+		info       *PhotoMetadataInfo
+		wantWidth  int32
+		wantHeight int32
+		wantISO    int32
+		wantErr    string
+	}{
+		{
+			name: "zero values",
+			info: &PhotoMetadataInfo{},
+		},
+		{
+			name:       "typical values",
+			info:       &PhotoMetadataInfo{Width: 4032, Height: 3024, ISO: 400},
+			wantWidth:  4032,
+			wantHeight: 3024,
+			wantISO:    400,
+		},
+		{
+			name:       "int32 limits",
+			info:       &PhotoMetadataInfo{Width: math.MaxInt32, Height: math.MinInt32, ISO: math.MaxInt32},
+			wantWidth:  math.MaxInt32,
+			wantHeight: math.MinInt32,
+			wantISO:    math.MaxInt32,
+		},
+		{
+			name:    "width overflow",
+			info:    &PhotoMetadataInfo{Width: math.MaxInt32 + 1, Height: 10, ISO: 100},
+			wantErr: "invalid width: value 2147483648 is out of the range of int32",
+		},
+		{
+			name:    "height underflow",
+			info:    &PhotoMetadataInfo{Width: 10, Height: math.MinInt32 - 1, ISO: 100},
+			wantErr: "invalid height: value -2147483649 is out of the range of int32",
+		},
+		{
+			name:    "ISO overflow",
+			info:    &PhotoMetadataInfo{Width: 10, Height: 10, ISO: math.MaxInt64},
+			wantErr: "invalid ISO: value 9223372036854775807 is out of the range of int32",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			width, height, iso, err := tt.info.ProtoInt32Fields()
+			if tt.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+					t.Fatalf("ProtoInt32Fields() error = %v, want %q", err, tt.wantErr)
+				}
+				if width != 0 || height != 0 || iso != 0 {
+					t.Errorf("ProtoInt32Fields() = (%d, %d, %d) on error, want zeros", width, height, iso)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("ProtoInt32Fields() unexpected error: %v", err)
+			}
+			if width != tt.wantWidth || height != tt.wantHeight || iso != tt.wantISO {
+				t.Errorf("ProtoInt32Fields() = (%d, %d, %d), want (%d, %d, %d)",
+					width, height, iso, tt.wantWidth, tt.wantHeight, tt.wantISO)
+			}
+		})
 	}
 }

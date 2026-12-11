@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"fmt"
 	"image"
+	"image/draw"
 	_ "image/gif"
 	_ "image/jpeg"
 	_ "image/png"
@@ -207,6 +208,16 @@ func formatDuration(seconds float64) string {
 	return fmt.Sprintf("%dm %ds", total/60, total%60)
 }
 
+// imageToRGBAPixels returns the pixels of img as 8-bit alpha-premultiplied
+// RGBA bytes, row by row with no padding. Each channel is the high byte of the
+// 16-bit value returned by color.Color.RGBA, as image/draw converts it.
+func imageToRGBAPixels(img image.Image) []byte {
+	bounds := img.Bounds()
+	dst := image.NewRGBA(image.Rect(0, 0, bounds.Dx(), bounds.Dy()))
+	draw.Draw(dst, dst.Bounds(), img, bounds.Min, draw.Src)
+	return dst.Pix
+}
+
 // renderPhotoKitty renders an image in the terminal using the Kitty graphics protocol.
 // The protocol uses escape sequences to transmit base64-encoded image data.
 // See: https://sw.kovidgoyal.net/kitty/graphics-protocol/
@@ -222,19 +233,7 @@ func renderPhotoKitty(data []byte) error {
 	height := bounds.Dy()
 
 	// Convert image to RGBA pixel data
-	rgba := make([]byte, width*height*4)
-	idx := 0
-	for y := bounds.Min.Y; y < bounds.Max.Y; y++ {
-		for x := bounds.Min.X; x < bounds.Max.X; x++ {
-			r, g, b, a := img.At(x, y).RGBA()
-			// RGBA() returns 16-bit values, convert to 8-bit
-			rgba[idx] = uint8(r >> 8)
-			rgba[idx+1] = uint8(g >> 8)
-			rgba[idx+2] = uint8(b >> 8)
-			rgba[idx+3] = uint8(a >> 8)
-			idx += 4
-		}
-	}
+	rgba := imageToRGBAPixels(img)
 
 	const chunkSize = 4096
 	encoded := base64.StdEncoding.EncodeToString(rgba)

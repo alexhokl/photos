@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/alexhokl/helper/inthelper"
 	"github.com/rwcarlsen/goexif/exif"
 )
 
@@ -44,6 +45,22 @@ type PhotoMetadataInfo struct {
 	ExposureTime float64
 	// LensModel is the lens name (e.g., "EF 50mm f/1.4 USM")
 	LensModel string
+}
+
+// ProtoInt32Fields converts Width, Height and ISO to the int32 types used by
+// proto.Photo, returning an error naming the field when a value is out of the
+// range of int32.
+func (p *PhotoMetadataInfo) ProtoInt32Fields() (width, height, iso int32, err error) {
+	if width, err = inthelper.ToInt32(p.Width); err != nil {
+		return 0, 0, 0, fmt.Errorf("invalid width: %w", err)
+	}
+	if height, err = inthelper.ToInt32(p.Height); err != nil {
+		return 0, 0, 0, fmt.Errorf("invalid height: %w", err)
+	}
+	if iso, err = inthelper.ToInt32(p.ISO); err != nil {
+		return 0, 0, 0, fmt.Errorf("invalid ISO: %w", err)
+	}
+	return width, height, iso, nil
 }
 
 // GCS metadata keys for storing photo metadata

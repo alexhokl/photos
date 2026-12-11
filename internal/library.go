@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"cloud.google.com/go/storage"
+	"github.com/alexhokl/helper/inthelper"
 	"github.com/alexhokl/photos/database"
 	"github.com/alexhokl/photos/proto"
 	"go.opentelemetry.io/otel/attribute"
@@ -141,6 +142,11 @@ func (s *LibraryServer) GetPhoto(ctx context.Context, req *proto.GetPhotoRequest
 
 	// Parse stored metadata from GCS object attributes
 	photoMetadata := ParseGCSMetadata(attrs.Metadata)
+	width, height, iso, err := photoMetadata.ProtoInt32Fields()
+	if err != nil {
+		recordError(ctx, "GetPhoto", codes.Internal)
+		return nil, status.Errorf(codes.Internal, "invalid stored photo metadata: %v", err)
+	}
 
 	// Parse video metadata if applicable
 	isVideo := IsVideoContentType(photoObject.ContentType)
@@ -175,14 +181,14 @@ func (s *LibraryServer) GetPhoto(ctx context.Context, req *proto.GetPhotoRequest
 		HasLocation:       photoMetadata.HasLocation,
 		DateTaken:         photoMetadata.FormatDateTaken(),
 		HasDateTaken:      photoMetadata.HasDateTaken,
-		Width:             int32(photoMetadata.Width),
-		Height:            int32(photoMetadata.Height),
+		Width:             width,
+		Height:            height,
 		HasDimensions:     photoMetadata.HasDimensions,
 		OriginalFilename:  photoMetadata.OriginalFilename,
 		CameraMake:        photoMetadata.CameraMake,
 		CameraModel:       photoMetadata.CameraModel,
 		FocalLength:       photoMetadata.FocalLength,
-		Iso:               int32(photoMetadata.ISO),
+		Iso:               iso,
 		Aperture:          photoMetadata.Aperture,
 		ExposureTime:      photoMetadata.ExposureTime,
 		LensModel:         photoMetadata.LensModel,
@@ -887,10 +893,16 @@ func (s *LibraryServer) ListPhotos(ctx context.Context, req *proto.ListPhotosReq
 	listCounter.Add(ctx, 1, metric.WithAttributes(attribute.Bool("has_prefix", prefix != "")))
 	listResultsHist.Record(ctx, int64(count))
 
+	totalCount32, err := inthelper.ToInt32(totalCount)
+	if err != nil {
+		recordError(ctx, "ListPhotos", codes.Internal)
+		return nil, status.Errorf(codes.Internal, "invalid total photo count: %v", err)
+	}
+
 	return &proto.ListPhotosResponse{
 		Photos:        photos,
 		NextPageToken: nextPageToken,
-		TotalCount:    int32(totalCount),
+		TotalCount:    totalCount32,
 	}, nil
 }
 
@@ -1071,7 +1083,11 @@ func (s *LibraryServer) SyncDatabase(req *proto.SyncDatabaseRequest, stream grpc
 	)
 
 	// Add objects that exist in GCS but not in DB
-	totalAdd := uint32(len(gcsObjects))
+	totalAdd, err := inthelper.ToUint32(len(gcsObjects))
+	if err != nil {
+		recordError(ctx, "SyncDatabase", codes.Internal)
+		return status.Errorf(codes.Internal, "invalid object count: %v", err)
+	}
 	var processedAdd uint32
 	for objectID, attrs := range gcsObjects {
 		processedAdd++
@@ -1139,7 +1155,11 @@ func (s *LibraryServer) SyncDatabase(req *proto.SyncDatabaseRequest, stream grpc
 	}
 
 	// Remove objects that exist in DB but not in GCS
-	totalRemove := uint32(len(dbObjectMap))
+	totalRemove, err := inthelper.ToUint32(len(dbObjectMap))
+	if err != nil {
+		recordError(ctx, "SyncDatabase", codes.Internal)
+		return status.Errorf(codes.Internal, "invalid object count: %v", err)
+	}
 	var processedRemove uint32
 	for objectID, photoObject := range dbObjectMap {
 		processedRemove++
@@ -1247,7 +1267,11 @@ func (s *LibraryServer) SyncDatabase(req *proto.SyncDatabaseRequest, stream grpc
 	// Update metadata for all objects if requested
 	if updateMetadata {
 		pause := time.Duration(req.GetPauseBetweenObjectsSeconds()) * time.Second
-		totalMetadata := uint32(len(gcsObjects))
+		totalMetadata, err := inthelper.ToUint32(len(gcsObjects))
+		if err != nil {
+			recordError(ctx, "SyncDatabase", codes.Internal)
+			return status.Errorf(codes.Internal, "invalid object count: %v", err)
+		}
 		var processedMetadata uint32
 		for objectID, attrs := range gcsObjects {
 			processedMetadata++
@@ -1376,7 +1400,11 @@ func (s *LibraryServer) UpdateWebp(req *proto.UpdateWebpRequest, stream grpc.Ser
 	pause := time.Duration(req.GetPauseBetweenObjectsSeconds()) * time.Second
 
 	var generated, skipped, failed int
-	total := uint32(len(eligible) + len(objectsMissingWebp))
+	total, err := inthelper.ToUint32(len(eligible) + len(objectsMissingWebp))
+	if err != nil {
+		recordError(ctx, "UpdateWebp", codes.Internal)
+		return status.Errorf(codes.Internal, "invalid object count: %v", err)
+	}
 
 	slog.InfoContext(
 		ctx,
