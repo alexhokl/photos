@@ -149,11 +149,11 @@ func TestIsDerivedObjectID(t *testing.T) {
 		{"photo.jpg", false},
 		{"a/b/image.jpeg", false},
 		{"a/b/image.png", false},
-		{"preview.jpg", false},          // "preview" without underscore prefix
-		{"thumb.jpg", false},            // "thumb" without underscore prefix
-		{"my_preview_shot.jpg", false},  // contains "_preview" but not as suffix
-		{"my_thumbnail.jpg", false},     // contains "thumb" mid-name but not _thumb.jpg suffix
-		{"my.webp.jpg", false},          // ".webp" not at suffix
+		{"preview.jpg", false},         // "preview" without underscore prefix
+		{"thumb.jpg", false},           // "thumb" without underscore prefix
+		{"my_preview_shot.jpg", false}, // contains "_preview" but not as suffix
+		{"my_thumbnail.jpg", false},    // contains "thumb" mid-name but not _thumb.jpg suffix
+		{"my.webp.jpg", false},         // ".webp" not at suffix
 		{"", false},
 	}
 	for _, test := range tests {
@@ -168,14 +168,14 @@ func TestIsDerivedObjectID(t *testing.T) {
 
 func TestMissingWebp(t *testing.T) {
 	tests := []struct {
-		name        string
-		gcsObjects  map[string]*storage.ObjectAttrs
-		expected    []string
+		name       string
+		gcsObjects map[string]*storage.ObjectAttrs
+		expected   []string
 	}{
 		{
-			name:        "empty map",
-			gcsObjects:  map[string]*storage.ObjectAttrs{},
-			expected:    nil,
+			name:       "empty map",
+			gcsObjects: map[string]*storage.ObjectAttrs{},
+			expected:   nil,
 		},
 		{
 			name: "jpeg missing webp",
@@ -187,7 +187,7 @@ func TestMissingWebp(t *testing.T) {
 		{
 			name: "jpeg with webp present",
 			gcsObjects: map[string]*storage.ObjectAttrs{
-				"a/photo.jpg": {Name: "a/photo.jpg", ContentType: "image/jpeg"},
+				"a/photo.jpg":  {Name: "a/photo.jpg", ContentType: "image/jpeg"},
 				"a/photo.webp": {Name: "a/photo.webp", ContentType: "image/webp"},
 			},
 			expected: nil,

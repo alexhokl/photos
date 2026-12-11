@@ -15,9 +15,9 @@ import (
 // routing tests. Only the methods exercised by the tests are populated; the
 // rest panic to keep the mock minimal.
 type mockLibraryServiceClient struct {
-	getPhotoFunc     func(ctx context.Context, in *proto.GetPhotoRequest, opts ...grpc.CallOption) (*proto.GetPhotoResponse, error)
-	photoExistsFunc  func(ctx context.Context, in *proto.PhotoExistsRequest, opts ...grpc.CallOption) (*proto.PhotoExistsResponse, error)
-	getMarkdownFunc  func(ctx context.Context, in *proto.GetMarkdownRequest, opts ...grpc.CallOption) (*proto.GetMarkdownResponse, error)
+	getPhotoFunc    func(ctx context.Context, in *proto.GetPhotoRequest, opts ...grpc.CallOption) (*proto.GetPhotoResponse, error)
+	photoExistsFunc func(ctx context.Context, in *proto.PhotoExistsRequest, opts ...grpc.CallOption) (*proto.PhotoExistsResponse, error)
+	getMarkdownFunc func(ctx context.Context, in *proto.GetMarkdownRequest, opts ...grpc.CallOption) (*proto.GetMarkdownResponse, error)
 }
 
 func (m *mockLibraryServiceClient) GetPhoto(ctx context.Context, in *proto.GetPhotoRequest, opts ...grpc.CallOption) (*proto.GetPhotoResponse, error) {

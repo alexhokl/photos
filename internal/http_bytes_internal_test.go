@@ -41,12 +41,12 @@ func TestNewRawBytesHandler(t *testing.T) {
 	imageBytes := []byte{0xFF, 0xD8, 0xFF, 0xE0} // JPEG magic bytes
 
 	tests := []struct {
-		name             string
-		objectID         string
-		downloadFunc     func(ctx context.Context, in *proto.DownloadRequest, opts ...grpc.CallOption) (*proto.DownloadResponse, error)
-		expectedStatus   int
-		expectedBody     []byte
-		expectedCT       string
+		name           string
+		objectID       string
+		downloadFunc   func(ctx context.Context, in *proto.DownloadRequest, opts ...grpc.CallOption) (*proto.DownloadResponse, error)
+		expectedStatus int
+		expectedBody   []byte
+		expectedCT     string
 	}{
 		{
 			name:     "valid object ID returns 200 with correct content-type and body",
