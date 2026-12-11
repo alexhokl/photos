@@ -5,6 +5,9 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
+	"sort"
+	"strings"
 
 	"github.com/alexhokl/photos/proto"
 	"github.com/spf13/cobra"
@@ -94,9 +97,9 @@ func runUpdateIndex(cmd *cobra.Command, args []string) error {
 	client := proto.NewLibraryServiceClient(conn)
 
 	if useEditor {
-		editorBin := os.Getenv("EDITOR")
-		if editorBin == "" {
-			return fmt.Errorf("EDITOR environment variable is not set")
+		editorBin, err := resolveEditor(os.Getenv("EDITOR"))
+		if err != nil {
+			return err
 		}
 
 		// Fetch existing index content; start with empty content if not found
@@ -168,4 +171,38 @@ func ensureFrontmatter(content string) string {
 		return content
 	}
 	return "---\n---\n" + content
+}
+
+// supportedEditors maps the program name of $EDITOR to the command that is
+// run. Only these fixed names are executed, so the environment cannot inject
+// an arbitrary command (gosec G702); the program is found through PATH.
+var supportedEditors = map[string]string{
+	"editor": "editor",
+	"emacs":  "emacs",
+	"hx":     "hx",
+	"helix":  "helix",
+	"kak":    "kak",
+	"micro":  "micro",
+	"nano":   "nano",
+	"nvim":   "nvim",
+	"vi":     "vi",
+	"vim":    "vim",
+}
+
+// resolveEditor returns the command to run for the $EDITOR value editor, which
+// may be a bare name or a path such as /opt/homebrew/bin/nvim.
+func resolveEditor(editor string) (string, error) {
+	if editor == "" {
+		return "", fmt.Errorf("EDITOR environment variable is not set")
+	}
+	name, ok := supportedEditors[filepath.Base(editor)]
+	if !ok {
+		names := make([]string, 0, len(supportedEditors))
+		for n := range supportedEditors {
+			names = append(names, n)
+		}
+		sort.Strings(names)
+		return "", fmt.Errorf("unsupported EDITOR [%s]: supported editors are %s", editor, strings.Join(names, ", "))
+	}
+	return name, nil
 }
