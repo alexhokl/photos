@@ -58,6 +58,10 @@ var serveCmd = &cobra.Command{
 	},
 }
 
+// readHeaderTimeout limits how long a client may take to send request
+// headers, guarding the HTTP servers against Slowloris attacks.
+const readHeaderTimeout = 10 * time.Second
+
 func init() {
 	rootCmd.AddCommand(serveCmd)
 
@@ -280,11 +284,11 @@ func runServe(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return fmt.Errorf("failed to create RESTful proxy server handler: %w", err)
 	}
-	restfulServer := &http.Server{Handler: restfulHandler}
+	restfulServer := &http.Server{Handler: restfulHandler, ReadHeaderTimeout: readHeaderTimeout}
 
 	var nonHTTPSServer *http.Server
 	if nonHTTPSListener != nil && nonHTTPSHandler != nil {
-		nonHTTPSServer = &http.Server{Handler: nonHTTPSHandler}
+		nonHTTPSServer = &http.Server{Handler: nonHTTPSHandler, ReadHeaderTimeout: readHeaderTimeout}
 	}
 
 	// Goroutine to handle shutdown signals
