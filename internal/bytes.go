@@ -3,7 +3,7 @@ package internal
 import (
 	"bytes"
 	"context"
-	"crypto/md5"
+	"crypto/md5" // #nosec G501 -- MD5 is the GCS object checksum (attrs.MD5), not used for security
 	"encoding/base64"
 	"fmt"
 	"hash"
@@ -49,7 +49,7 @@ func (s *BytesServer) Upload(ctx context.Context, req *proto.UploadRequest) (*pr
 	data := req.GetData()
 
 	// Compute MD5 hash of the uploaded data
-	md5Hash := md5.Sum(data)
+	md5Hash := md5.Sum(data) // #nosec G401 -- GCS-compatible checksum, not for security
 	md5HashBase64 := base64.StdEncoding.EncodeToString(md5Hash[:])
 
 	slog.InfoContext(
@@ -389,7 +389,7 @@ func (s *BytesServer) Download(ctx context.Context, req *proto.DownloadRequest) 
 	}
 
 	// Compute MD5 hash of the (possibly modified) data
-	md5Hash := md5.Sum(data)
+	md5Hash := md5.Sum(data) // #nosec G401 -- GCS-compatible checksum, not for security
 	md5HashBase64 := base64.StdEncoding.EncodeToString(md5Hash[:])
 
 	slog.InfoContext(
@@ -485,7 +485,7 @@ func (s *BytesServer) StreamingUpload(stream grpc.ClientStreamingServer[proto.St
 	)
 
 	// Create MD5 hasher to compute hash while streaming
-	md5Hasher := md5.New()
+	md5Hasher := md5.New() // #nosec G401 -- GCS-compatible checksum, not for security
 
 	// Collect all chunks to extract EXIF metadata
 	var allData []byte
@@ -715,7 +715,7 @@ func (s *BytesServer) BulkStreamingUpload(stream grpc.BidiStreamingServer[proto.
 				currentObjectID = d.Metadata.GetFilename()
 				currentType = d.Metadata.GetContentType()
 				currentData = nil
-				currentMD5Hasher = md5.New()
+				currentMD5Hasher = md5.New() // #nosec G401 -- GCS-compatible checksum, not for security
 				fileStarted = true
 			}
 
@@ -1131,7 +1131,7 @@ func (s *BytesServer) streamDownloadWithLocationStripped(
 	}
 
 	// Compute MD5 hash of the modified data
-	md5Hash := md5.Sum(strippedData)
+	md5Hash := md5.Sum(strippedData) // #nosec G401 -- GCS-compatible checksum, not for security
 	md5HashBase64 := base64.StdEncoding.EncodeToString(md5Hash[:])
 
 	width, height, iso, err := photoMetadata.ProtoInt32Fields()
