@@ -60,3 +60,6 @@ go.work.sum
 # .vscode/
 
 tailscale-state/
+
+# Test and benchmark artefacts
+benchmarks/
