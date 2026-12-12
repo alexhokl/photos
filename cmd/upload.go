@@ -53,7 +53,7 @@ func runUpload(cmd *cobra.Command, args []string) error {
 	}
 
 	// Read file content
-	data, err := os.ReadFile(filePath)
+	data, err := os.ReadFile(filepath.Clean(filePath))
 	if err != nil {
 		return fmt.Errorf("failed to read file: %w", err)
 	}

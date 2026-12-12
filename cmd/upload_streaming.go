@@ -79,7 +79,7 @@ func runUploadStreaming(cmd *cobra.Command, args []string) error {
 	}
 
 	// Open file for reading
-	file, err := os.Open(filePath)
+	file, err := os.Open(filepath.Clean(filePath))
 	if err != nil {
 		return fmt.Errorf("failed to open file: %w", err)
 	}

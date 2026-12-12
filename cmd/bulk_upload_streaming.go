@@ -126,7 +126,7 @@ func runBulkUploadStreaming(cmd *cobra.Command, args []string) error {
 		ext := filepath.Ext(filePath)
 		contentType := contentTypeForExt(ext)
 
-		file, err := os.Open(filePath)
+		file, err := os.Open(filepath.Clean(filePath))
 		if err != nil {
 			return fmt.Errorf("failed to open file %s: %w", filePath, err)
 		}

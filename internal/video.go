@@ -175,7 +175,7 @@ func GenerateVideoThumbnail(data []byte, timeOffsetMs int64) ([]byte, error) {
 	}
 
 	// Read the generated thumbnail
-	thumbFile, err := os.Open(thumbPath)
+	thumbFile, err := os.Open(filepath.Clean(thumbPath))
 	if err != nil {
 		return nil, fmt.Errorf("failed to open thumbnail: %w", err)
 	}

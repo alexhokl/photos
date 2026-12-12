@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 
 	"github.com/alexhokl/photos/proto"
 	"github.com/spf13/cobra"
@@ -75,7 +76,7 @@ func runDownloadStreaming(cmd *cobra.Command, args []string) error {
 	// Determine output destination
 	var output *os.File
 	if filePath != "" {
-		output, err = os.Create(filePath)
+		output, err = os.Create(filepath.Clean(filePath))
 		if err != nil {
 			return fmt.Errorf("failed to create output file: %w", err)
 		}

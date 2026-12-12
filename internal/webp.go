@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path"
+	"path/filepath"
 	"strings"
 	"time"
 )
@@ -90,7 +91,7 @@ func GenerateWebP(data []byte, quality int) ([]byte, error) {
 		return nil, fmt.Errorf("cwebp failed: %w, stderr: %s", err, stderr.String())
 	}
 
-	webpData, err := os.ReadFile(outPath)
+	webpData, err := os.ReadFile(filepath.Clean(outPath))
 	if err != nil {
 		return nil, fmt.Errorf("failed to read cwebp output: %w", err)
 	}

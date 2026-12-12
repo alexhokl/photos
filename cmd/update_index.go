@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"path/filepath"
 
 	"github.com/alexhokl/helper/cli"
 	"github.com/alexhokl/photos/proto"
@@ -75,7 +76,7 @@ func runUpdateIndex(cmd *cobra.Command, args []string) error {
 
 	// Read markdown from file if provided
 	if file != "" {
-		content, err := os.ReadFile(file)
+		content, err := os.ReadFile(filepath.Clean(file))
 		if err != nil {
 			return fmt.Errorf("failed to read file: %w", err)
 		}
@@ -134,7 +135,7 @@ func runUpdateIndex(cmd *cobra.Command, args []string) error {
 		}
 
 		// Read back the edited content
-		content, err := os.ReadFile(tmpPath)
+		content, err := os.ReadFile(filepath.Clean(tmpPath))
 		if err != nil {
 			return fmt.Errorf("failed to read edited file: %w", err)
 		}
