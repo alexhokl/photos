@@ -84,6 +84,7 @@ func ExtractVideoMetadata(data []byte, originalFilename string) (*VideoMetadataI
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
+	// #nosec G204 -- fixed binary; args are built here (temp file paths, formatted numbers), no shell
 	cmd := exec.CommandContext(ctx, "ffprobe",
 		"-v", "quiet",
 		"-print_format", "json",
@@ -158,6 +159,7 @@ func GenerateVideoThumbnail(data []byte, timeOffsetMs int64) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 
+	// #nosec G204 -- fixed binary; args are built here (temp file paths, formatted numbers), no shell
 	cmd := exec.CommandContext(ctx, "ffmpeg",
 		"-ss", fmt.Sprintf("%.3f", timeOffsetSec),
 		"-i", videoPath,

@@ -48,7 +48,7 @@ func GenerateDNGPreview(data []byte) ([]byte, error) {
 	ctx1, cancel1 := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel1()
 
-	cmd1 := exec.CommandContext(ctx1, "dcraw", "-e", "-c", tmpFile.Name())
+	cmd1 := exec.CommandContext(ctx1, "dcraw", "-e", "-c", tmpFile.Name()) // #nosec G204 -- fixed binary; args are built here (temp file paths, formatted numbers), no shell
 	embeddedJPEG, err1 := cmd1.Output()
 	if err1 == nil && len(embeddedJPEG) > 0 {
 		return embeddedJPEG, nil
@@ -61,7 +61,7 @@ func GenerateDNGPreview(data []byte) ([]byte, error) {
 	ctx2, cancel2 := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel2()
 
-	cmd2 := exec.CommandContext(ctx2, "dcraw", "-w", "-c", tmpFile.Name())
+	cmd2 := exec.CommandContext(ctx2, "dcraw", "-w", "-c", tmpFile.Name()) // #nosec G204 -- fixed binary; args are built here (temp file paths, formatted numbers), no shell
 	var stderr2 bytes.Buffer
 	cmd2.Stderr = &stderr2
 

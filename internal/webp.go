@@ -83,7 +83,7 @@ func GenerateWebP(data []byte, quality int) ([]byte, error) {
 	defer cancel()
 
 	// -quiet suppresses progress output; -q sets lossy quality (0-100).
-	cmd := exec.CommandContext(ctx, "cwebp", "-quiet", "-q", fmt.Sprintf("%d", quality), inFile.Name(), "-o", outPath)
+	cmd := exec.CommandContext(ctx, "cwebp", "-quiet", "-q", fmt.Sprintf("%d", quality), inFile.Name(), "-o", outPath) // #nosec G204 -- fixed binary; args are built here (temp file paths, formatted numbers), no shell
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 
