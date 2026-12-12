@@ -4,7 +4,7 @@ go 1.27.5
 
 require (
 	cloud.google.com/go/storage v1.70.0
-	github.com/alexhokl/helper v0.0.101
+	github.com/alexhokl/helper v0.0.102
 	github.com/alexhokl/privateserver v1.0.5
 	github.com/dsoprea/go-exif/v3 v3.0.1
 	github.com/dsoprea/go-jpeg-image-structure/v2 v2.0.0-20221012074422-4f3f7e934102
