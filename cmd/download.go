@@ -61,7 +61,7 @@ func runDownload(cmd *cobra.Command, args []string) error {
 
 	// If file path is specified, write to file; otherwise write to stdout
 	if filePath != "" {
-		if err := os.WriteFile(filePath, data, 0644); err != nil {
+		if err := os.WriteFile(filePath, data, 0o600); err != nil {
 			return fmt.Errorf("failed to write file: %w", err)
 		}
 

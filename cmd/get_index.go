@@ -64,7 +64,7 @@ func runGetIndex(cmd *cobra.Command, args []string) error {
 	markdown := resp.GetMarkdown()
 
 	if output != "" {
-		if err := os.WriteFile(output, []byte(markdown), 0644); err != nil {
+		if err := os.WriteFile(output, []byte(markdown), 0o600); err != nil {
 			return fmt.Errorf("failed to write file: %w", err)
 		}
 		fmt.Printf("Successfully saved index file to: %s\n", output)
