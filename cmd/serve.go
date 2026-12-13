@@ -166,7 +166,7 @@ func runServe(cmd *cobra.Command, args []string) error {
 
 	dbConn, err := getDatabaseConnection(serveOpts.DatebaseFilePath)
 	if err != nil {
-		slog.ErrorContext(ctx, "failed to connect to database", slog.String("error", err.Error()))
+		return fmt.Errorf("failed to connect to database: %w", err)
 	}
 
 	// Migrate the schema

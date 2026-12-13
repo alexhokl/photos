@@ -342,6 +342,13 @@ func TestRunServe_Errors(t *testing.T) {
 			wantErr: "invalid port number",
 		},
 		{
+			name: "database directory missing",
+			modify: func(t *testing.T, o *serveOptions) {
+				o.DatebaseFilePath = filepath.Join(t.TempDir(), "missing", "photos.db")
+			},
+			wantErr: "failed to connect to database",
+		},
+		{
 			name:    "missing bucket",
 			modify:  func(t *testing.T, o *serveOptions) { o.GCSBucket = "missing-bucket" },
 			wantErr: `failed to connect to GCS bucket "missing-bucket"`,
