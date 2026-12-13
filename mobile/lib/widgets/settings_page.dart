@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_helper/config.dart' as helper;
 import 'package:flutter_helper/ui.dart';
-import 'package:photos/services/library_service.dart';
+import 'package:photos/services/service_factory.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Parsed backend URL configuration
@@ -85,9 +85,16 @@ class BackendConfig {
 }
 
 class SettingsPage extends StatefulWidget {
-  const SettingsPage({super.key, this.isActive = true});
+  const SettingsPage({
+    super.key,
+    this.isActive = true,
+    this.services = const ServiceFactory(),
+  });
 
   final bool isActive;
+
+  /// Creates the gRPC service used for directory suggestions.
+  final ServiceFactory services;
 
   static const String backendUrlKey = helper.BackendConfig.storageKey;
   static const String defaultBackendUrl = 'https://photos.a-b.ts.net';
@@ -217,7 +224,7 @@ class _SettingsPageState extends State<SettingsPage> {
 
     try {
       final config = BackendConfig.fromUrl(_backendUrlController.text);
-      final libraryService = LibraryService(
+      final libraryService = widget.services.createLibraryService(
         host: config.host,
         port: config.port,
       );

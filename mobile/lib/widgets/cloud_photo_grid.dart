@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:photos/proto/photos.pb.dart';
 import 'package:photos/services/library_service.dart';
 import 'package:photos/services/photo_cache_manager.dart';
+import 'package:photos/services/service_factory.dart';
 import 'package:photos/widgets/cloud_photo_viewer.dart';
 import 'package:photos/widgets/settings_page.dart';
 
@@ -12,10 +13,14 @@ class CloudPhotoGrid extends StatefulWidget {
   final void Function(int selectedCount)? onSelectionChanged;
   final bool isActive;
 
+  /// Creates the gRPC services the grid and its dialogs use.
+  final ServiceFactory services;
+
   const CloudPhotoGrid({
     super.key,
     this.onSelectionChanged,
     this.isActive = true,
+    this.services = const ServiceFactory(),
   });
 
   @override
@@ -132,7 +137,10 @@ class CloudPhotoGridState extends State<CloudPhotoGrid> {
     LibraryService? libraryService;
     try {
       final config = await BackendConfig.load();
-      libraryService = LibraryService(host: config.host, port: config.port);
+      libraryService = widget.services.createLibraryService(
+        host: config.host,
+        port: config.port,
+      );
 
       // Load subdirectories and photos in parallel
       final dirFuture = libraryService.listDirectories(prefix: prefix);
@@ -185,7 +193,10 @@ class CloudPhotoGridState extends State<CloudPhotoGrid> {
     LibraryService? libraryService;
     try {
       final config = await BackendConfig.load();
-      libraryService = LibraryService(host: config.host, port: config.port);
+      libraryService = widget.services.createLibraryService(
+        host: config.host,
+        port: config.port,
+      );
 
       final result = await libraryService.listPhotos(
         prefix: _currentPrefix,
@@ -224,7 +235,10 @@ class CloudPhotoGridState extends State<CloudPhotoGrid> {
   ) async {
     LibraryService? libraryService;
     try {
-      libraryService = LibraryService(host: config.host, port: config.port);
+      libraryService = widget.services.createLibraryService(
+        host: config.host,
+        port: config.port,
+      );
 
       for (final photo in photos) {
         final isVideo = photo.contentType.startsWith('video/');
@@ -423,7 +437,10 @@ class CloudPhotoGridState extends State<CloudPhotoGrid> {
 
     try {
       final config = await BackendConfig.load();
-      libraryService = LibraryService(host: config.host, port: config.port);
+      libraryService = widget.services.createLibraryService(
+        host: config.host,
+        port: config.port,
+      );
 
       // Fetch all photos under sourcePrefix by paginating through all pages
       final List<Photo> photosToMove = [];
@@ -610,7 +627,10 @@ class CloudPhotoGridState extends State<CloudPhotoGrid> {
     LibraryService? libraryService;
     try {
       final config = await BackendConfig.load();
-      libraryService = LibraryService(host: config.host, port: config.port);
+      libraryService = widget.services.createLibraryService(
+        host: config.host,
+        port: config.port,
+      );
 
       int successCount = 0;
       int failureCount = 0;
@@ -653,6 +673,7 @@ class CloudPhotoGridState extends State<CloudPhotoGrid> {
         barrierDismissible: false,
         builder: (dialogContext) => DownloadProgressDialog(
           photo: photo,
+          services: widget.services,
           onComplete: (success, error) {
             Navigator.pop(dialogContext);
             if (!mounted) return;
@@ -692,7 +713,10 @@ class CloudPhotoGridState extends State<CloudPhotoGrid> {
     LibraryService? libraryService;
     try {
       final config = await BackendConfig.load();
-      libraryService = LibraryService(host: config.host, port: config.port);
+      libraryService = widget.services.createLibraryService(
+        host: config.host,
+        port: config.port,
+      );
 
       int successCount = 0;
       int failureCount = 0;
@@ -749,8 +773,11 @@ class CloudPhotoGridState extends State<CloudPhotoGrid> {
 
     return showDialog<String>(
       context: context,
-      builder: (context) =>
-          _DirectoryPickerDialog(title: title, actionLabel: actionLabel),
+      builder: (context) => _DirectoryPickerDialog(
+        title: title,
+        actionLabel: actionLabel,
+        services: widget.services,
+      ),
     );
   }
 
@@ -777,6 +804,7 @@ class CloudPhotoGridState extends State<CloudPhotoGrid> {
           signedUrls: viewerSignedUrls,
           initialIndex: index,
           onDeleted: removePhoto,
+          services: widget.services,
         ),
       ),
     );
@@ -1151,10 +1179,12 @@ class _CloudPhotoThumbnail extends StatelessWidget {
 class _DirectoryPickerDialog extends StatefulWidget {
   final String title;
   final String actionLabel;
+  final ServiceFactory services;
 
   const _DirectoryPickerDialog({
     required this.title,
     required this.actionLabel,
+    required this.services,
   });
 
   @override
@@ -1186,7 +1216,7 @@ class _DirectoryPickerDialogState extends State<_DirectoryPickerDialog> {
 
     try {
       final config = await BackendConfig.load();
-      final libraryService = LibraryService(
+      final libraryService = widget.services.createLibraryService(
         host: config.host,
         port: config.port,
       );

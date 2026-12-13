@@ -3,6 +3,7 @@ import 'package:flutter_helper/ui.dart';
 import 'package:grpc/grpc.dart';
 import 'package:photo_manager/photo_manager.dart';
 import 'package:photos/services/library_service.dart';
+import 'package:photos/services/service_factory.dart';
 import 'package:photos/widgets/cloud_photo_grid.dart';
 import 'package:photos/widgets/markdown_viewer_page.dart';
 import 'package:photos/widgets/photo_grid.dart';
@@ -14,7 +15,10 @@ void main() {
 }
 
 class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+  const MyApp({super.key, this.services = const ServiceFactory()});
+
+  /// Creates the gRPC services the pages use.
+  final ServiceFactory services;
 
   // This widget is the root of your application.
   @override
@@ -22,14 +26,21 @@ class MyApp extends StatelessWidget {
     return MaterialApp(
       title: 'Photos',
       theme: themesFromSeed(Colors.cyan).light,
-      home: const HomePage(title: 'Photos'),
+      home: HomePage(title: 'Photos', services: services),
     );
   }
 }
 
 class HomePage extends StatefulWidget {
-  const HomePage({super.key, required this.title});
+  const HomePage({
+    super.key,
+    required this.title,
+    this.services = const ServiceFactory(),
+  });
   final String title;
+
+  /// Creates the gRPC services the pages use.
+  final ServiceFactory services;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -105,6 +116,7 @@ class _HomePageState extends State<HomePage> {
           onDeleted: (id) => _photoGridKey.currentState?.removePhoto(id),
           onReplaced: (oldId, asset) =>
               _photoGridKey.currentState?.replacePhoto(oldId, asset),
+          services: widget.services,
         ),
       ),
     );
@@ -122,7 +134,10 @@ class _HomePageState extends State<HomePage> {
     LibraryService? libraryService;
     try {
       final config = await BackendConfig.load();
-      libraryService = LibraryService(host: config.host, port: config.port);
+      libraryService = widget.services.createLibraryService(
+        host: config.host,
+        port: config.port,
+      );
 
       final markdown = await libraryService.getMarkdown(currentPrefix);
 
@@ -293,13 +308,18 @@ class _HomePageState extends State<HomePage> {
             onLoadingChanged: _onDeviceLoadingChanged,
             onLoadError: _onDeviceLoadError,
             onLoadProgress: _onDeviceLoadProgress,
+            services: widget.services,
           ),
           CloudPhotoGrid(
             key: _cloudPhotoGridKey,
             onSelectionChanged: _onCloudSelectionChanged,
             isActive: _selectedIndex == 1,
+            services: widget.services,
           ),
-          SettingsPage(isActive: _selectedIndex == 2),
+          SettingsPage(
+            isActive: _selectedIndex == 2,
+            services: widget.services,
+          ),
         ],
       ),
       bottomNavigationBar: NavigationBar(

@@ -1,5 +1,15 @@
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:photos/services/exif_service.dart';
+
+/// Encodes a small JPEG carrying the EXIF tags set by [addTags].
+Uint8List _jpegWithExif(void Function(img.ExifData exif) addTags) {
+  final image = img.Image(width: 8, height: 8);
+  addTags(image.exif);
+  return Uint8List.fromList(img.encodeJpg(image));
+}
 
 void main() {
   group('ExifMetadata', () {
@@ -348,6 +358,64 @@ void main() {
         // iPhone telephoto
         expect(ExifMetadata(focalLength: 9.0).hasExposureInfo, isTrue);
       });
+    });
+  });
+
+  group('ExifService.extractMetadata', () {
+    test('reads camera and exposure tags', () async {
+      final bytes = _jpegWithExif((exif) {
+        exif.imageIfd['Make'] = img.IfdValueAscii('Fujifilm');
+        exif.imageIfd['Model'] = img.IfdValueAscii('X100V');
+        exif.exifIfd['LensModel'] = img.IfdValueAscii('23mm F2');
+        exif.exifIfd['FocalLength'] = img.IfdValueRational(23, 1);
+        exif.exifIfd['FNumber'] = img.IfdValueRational(14, 10);
+        exif.exifIfd['ExposureTime'] = img.IfdValueRational(1, 250);
+        exif.exifIfd[0x8827] = img.IfdValueShort(400);
+      });
+
+      final metadata = await ExifService.extractMetadata(bytes);
+
+      expect(metadata.cameraMake, equals('Fujifilm'));
+      expect(metadata.cameraModel, equals('X100V'));
+      expect(metadata.lensModel, equals('23mm F2'));
+      expect(metadata.focalLength, equals(23));
+      expect(metadata.aperture, closeTo(1.4, 1e-9));
+      expect(metadata.exposureTime, equals(1 / 250));
+      expect(metadata.iso, equals(400));
+      expect(metadata.hasAnyMetadata, isTrue);
+    });
+
+    test('skips blank strings and zero denominators', () async {
+      final bytes = _jpegWithExif((exif) {
+        exif.imageIfd['Make'] = img.IfdValueAscii('   ');
+        exif.exifIfd['FNumber'] = img.IfdValueRational(14, 0);
+        exif.exifIfd[0x8827] = img.IfdValueAscii('200');
+      });
+
+      final metadata = await ExifService.extractMetadata(bytes);
+
+      expect(metadata.cameraMake, isNull);
+      expect(metadata.aperture, isNull);
+      expect(metadata.iso, equals(200));
+      expect(metadata.focalLength, isNull);
+    });
+
+    test('returns empty metadata without EXIF', () async {
+      final bytes = Uint8List.fromList(
+        img.encodePng(img.Image(width: 2, height: 2)),
+      );
+
+      final metadata = await ExifService.extractMetadata(bytes);
+
+      expect(metadata.hasAnyMetadata, isFalse);
+    });
+
+    test('returns empty metadata for unreadable bytes', () async {
+      final metadata = await ExifService.extractMetadata(
+        Uint8List.fromList([0xFF, 0xD8, 0xFF, 0xE1, 0x00]),
+      );
+
+      expect(metadata.hasAnyMetadata, isFalse);
     });
   });
 }

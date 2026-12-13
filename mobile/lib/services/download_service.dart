@@ -29,7 +29,13 @@ class DownloadService {
   ByteServiceClient get _client =>
       _cachedClient ??= ByteServiceClient(_channel.channel);
 
-  DownloadService({this.host = _defaultHost, this.port = _defaultPort});
+  /// [client] replaces the gRPC client created on the channel; tests pass a
+  /// fake one.
+  DownloadService({
+    this.host = _defaultHost,
+    this.port = _defaultPort,
+    ByteServiceClient? client,
+  }) : _cachedClient = client;
 
   /// Download a photo using server-side streaming for large files
   /// Returns a [DownloadResult] with photo metadata and raw bytes

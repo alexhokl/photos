@@ -49,12 +49,17 @@ class UploadService {
   ///   baseUploadTimeout + (fileSizeBytes / _assumedBytesPerSecond)
   final Duration baseUploadTimeout;
 
+  /// [client] and [libraryClient] replace the gRPC clients created on the
+  /// channel; tests pass fake ones.
   UploadService({
     this.host = _defaultHost,
     this.port = _defaultPort,
     this.chunkSize = _defaultChunkSize,
     this.baseUploadTimeout = _defaultBaseUploadTimeout,
-  });
+    ByteServiceClient? client,
+    LibraryServiceClient? libraryClient,
+  }) : _cachedClient = client,
+       _cachedLibraryClient = libraryClient;
 
   /// Upload a single photo asset to the cloud using streaming
   /// Returns the uploaded photo metadata on success

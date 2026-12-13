@@ -13,12 +13,16 @@ import 'package:http/io_client.dart';
 /// - Linux/Windows: Falls back to HTTP/1.1/HTTP/2 (IOClient)
 ///
 /// The returned client should be closed when no longer needed to free resources.
-http.Client createHttpClient() {
-  if (Platform.isIOS || Platform.isMacOS) {
+///
+/// [operatingSystem] overrides [Platform.operatingSystem]; tests pass it to
+/// pick a client other than the host's.
+http.Client createHttpClient({String? operatingSystem}) {
+  final os = operatingSystem ?? Platform.operatingSystem;
+  if (os == 'ios' || os == 'macos') {
     return _createCupertinoClient();
   }
 
-  if (Platform.isAndroid) {
+  if (os == 'android') {
     return _createCronetClient();
   }
 

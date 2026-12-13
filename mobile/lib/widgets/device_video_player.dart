@@ -41,11 +41,16 @@ class DeviceVideoPlayer extends StatefulWidget {
   final bool autoPlay;
   final DeviceVideoPlayerController? controller;
 
+  /// Creates the player for the video file; defaults to
+  /// [VideoPlayerController.file]. Tests pass a fake.
+  final VideoPlayerController Function(File file)? createController;
+
   const DeviceVideoPlayer({
     super.key,
     required this.asset,
     this.autoPlay = false,
     this.controller,
+    this.createController,
   });
 
   @override
@@ -79,7 +84,9 @@ class _DeviceVideoPlayerState extends State<DeviceVideoPlayer> {
         return;
       }
 
-      _controller = VideoPlayerController.file(file);
+      _controller = (widget.createController ?? VideoPlayerController.file)(
+        file,
+      );
       _controller!.addListener(_onVideoStateChanged);
 
       await _controller!.initialize();

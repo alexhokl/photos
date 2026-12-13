@@ -1,15 +1,17 @@
+import 'dart:io';
 import 'dart:isolate';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image/image.dart' as img;
 import 'package:photo_manager/photo_manager.dart';
-import 'package:photos/services/library_service.dart';
+import 'package:photos/services/service_factory.dart';
 import 'package:photos/services/upload_service.dart';
 import 'package:photos/widgets/device_video_player.dart';
 import 'package:photos/widgets/index_keyed_maps.dart';
 import 'package:photos/widgets/photo_info_view.dart';
 import 'package:photos/widgets/settings_page.dart';
+import 'package:video_player/video_player.dart';
 
 enum PhotoViewerAction {
   info,
@@ -83,12 +85,20 @@ class PhotoViewer extends StatefulWidget {
   /// (e.g. rotated), which the viewer then shows instead of closing.
   final void Function(String oldId, AssetEntity newAsset)? onReplaced;
 
+  /// Creates the gRPC services used for uploads and directory suggestions.
+  final ServiceFactory services;
+
+  /// Creates the players of video pages; see [DeviceVideoPlayer].
+  final VideoPlayerController Function(File file)? createVideoController;
+
   const PhotoViewer({
     super.key,
     required this.assets,
     required this.initialIndex,
     this.onDeleted,
     this.onReplaced,
+    this.services = const ServiceFactory(),
+    this.createVideoController,
   });
 
   @override
@@ -497,7 +507,10 @@ class _PhotoViewerState extends State<PhotoViewer> {
 
   Future<void> _uploadPhoto() async {
     final config = await BackendConfig.load();
-    final uploadService = UploadService(host: config.host, port: config.port);
+    final uploadService = widget.services.createUploadService(
+      host: config.host,
+      port: config.port,
+    );
     final uploadedAssetId = _currentAsset.id;
 
     try {
@@ -593,6 +606,7 @@ class _PhotoViewerState extends State<PhotoViewer> {
     showDialog(
       context: context,
       builder: (dialogContext) => _UploadToDirectoryDialog(
+        services: widget.services,
         onDirectorySelected: (directory) {
           Navigator.pop(dialogContext);
           _uploadPhotoToDirectory(directory);
@@ -603,7 +617,10 @@ class _PhotoViewerState extends State<PhotoViewer> {
 
   Future<void> _uploadPhotoToDirectory(String directory) async {
     final config = await BackendConfig.load();
-    final uploadService = UploadService(host: config.host, port: config.port);
+    final uploadService = widget.services.createUploadService(
+      host: config.host,
+      port: config.port,
+    );
     final uploadedAssetId = _currentAsset.id;
 
     try {
@@ -678,6 +695,7 @@ class _PhotoViewerState extends State<PhotoViewer> {
       return DeviceVideoPlayer(
         asset: _assets[index],
         controller: _getVideoController(index),
+        createController: widget.createVideoController,
       );
     }
 
@@ -794,8 +812,12 @@ class _PhotoViewerState extends State<PhotoViewer> {
 /// Dialog for selecting a directory to upload a photo to
 class _UploadToDirectoryDialog extends StatefulWidget {
   final void Function(String directory) onDirectorySelected;
+  final ServiceFactory services;
 
-  const _UploadToDirectoryDialog({required this.onDirectorySelected});
+  const _UploadToDirectoryDialog({
+    required this.onDirectorySelected,
+    required this.services,
+  });
 
   @override
   State<_UploadToDirectoryDialog> createState() =>
@@ -827,7 +849,7 @@ class _UploadToDirectoryDialogState extends State<_UploadToDirectoryDialog> {
 
     try {
       final config = await BackendConfig.load();
-      final libraryService = LibraryService(
+      final libraryService = widget.services.createLibraryService(
         host: config.host,
         port: config.port,
       );

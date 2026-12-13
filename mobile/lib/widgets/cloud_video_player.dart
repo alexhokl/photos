@@ -38,11 +38,16 @@ class CloudVideoPlayer extends StatefulWidget {
   final bool autoPlay;
   final CloudVideoPlayerController? controller;
 
+  /// Creates the player for the video URL; defaults to
+  /// [VideoPlayerController.networkUrl]. Tests pass a fake.
+  final VideoPlayerController Function(Uri url)? createController;
+
   const CloudVideoPlayer({
     super.key,
     required this.url,
     this.autoPlay = false,
     this.controller,
+    this.createController,
   });
 
   @override
@@ -64,7 +69,9 @@ class _CloudVideoPlayerState extends State<CloudVideoPlayer> {
   }
 
   Future<void> _initializeController() async {
-    _controller = VideoPlayerController.networkUrl(Uri.parse(widget.url));
+    _controller = (widget.createController ?? VideoPlayerController.networkUrl)(
+      Uri.parse(widget.url),
+    );
 
     _controller.addListener(_onVideoStateChanged);
 

@@ -6,9 +6,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:grpc/grpc.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:photo_manager/photo_manager.dart';
-import 'package:photos/proto/photos.pb.dart';
 import 'package:photos/proto/photos.pbgrpc.dart';
 import 'package:photos/services/upload_service.dart';
+
+import 'helpers/fakes.dart';
 
 void main() {
   group('UploadException', () {
@@ -641,9 +642,7 @@ void main() {
 
       if (bytes == null) {
         // Simulate asset whose file cannot be resolved (originFile returns null).
-        when(
-          () => asset.originFile,
-        ).thenAnswer((_) async => null);
+        when(() => asset.originFile).thenAnswer((_) async => null);
       } else {
         // Write bytes to a temp file so _sendAllAssets can stream from disk.
         final tempFile = File(
@@ -651,9 +650,7 @@ void main() {
         );
         tempFile.writeAsBytesSync(bytes);
         addTearDown(tempFile.deleteSync);
-        when(
-          () => asset.originFile,
-        ).thenAnswer((_) async => tempFile);
+        when(() => asset.originFile).thenAnswer((_) async => tempFile);
       }
 
       return asset;
@@ -671,18 +668,15 @@ void main() {
       },
     );
 
-    test(
-      'asset with null file is skipped — no requests sent for it',
-      () async {
-        final service = makeService();
-        final asset = makeAsset(id: 'a1', title: 'photo.jpg', bytes: null);
+    test('asset with null file is skipped — no requests sent for it', () async {
+      final service = makeService();
+      final asset = makeAsset(id: 'a1', title: 'photo.jpg', bytes: null);
 
-        final results = await service.bulkStreamingUpload([asset]).toList();
+      final results = await service.bulkStreamingUpload([asset]).toList();
 
-        expect(results, isEmpty);
-        expect(capturedRequests, isEmpty);
-      },
-    );
+      expect(results, isEmpty);
+      expect(capturedRequests, isEmpty);
+    });
 
     test(
       'single asset sends metadata then chunk(s) then end_of_file',
@@ -950,6 +944,305 @@ void main() {
       expect(results[1].success, isFalse);
     });
   });
+
+  group('UploadService with fake clients', () {
+    late MockByteServiceClient client;
+    late MockLibraryServiceClient libraryClient;
+
+    setUpAll(() => registerFallbackValue(DeletePhotoRequest()));
+
+    setUp(() {
+      client = MockByteServiceClient();
+      libraryClient = MockLibraryServiceClient();
+    });
+
+    UploadService makeService({
+      int chunkSize = 4,
+      Duration baseUploadTimeout = const Duration(seconds: 30),
+    }) {
+      final service = UploadService(
+        chunkSize: chunkSize,
+        baseUploadTimeout: baseUploadTimeout,
+        client: client,
+        libraryClient: libraryClient,
+      );
+      addTearDown(service.dispose);
+      return service;
+    }
+
+    MockAssetEntity makeAsset(
+      String id, {
+      String? title,
+      String? mimeType,
+      List<int>? bytes,
+    }) {
+      final asset = MockAssetEntity();
+      when(() => asset.id).thenReturn(id);
+      when(() => asset.title).thenReturn(title);
+      when(() => asset.mimeType).thenReturn(mimeType);
+      if (bytes == null) {
+        when(() => asset.originFile).thenAnswer((_) async => null);
+      } else {
+        final dir = Directory.systemTemp.createTempSync('upload_test');
+        addTearDown(() => dir.deleteSync(recursive: true));
+        final file = File('${dir.path}/$id.bin')..writeAsBytesSync(bytes);
+        when(() => asset.originFile).thenAnswer((_) async => file);
+      }
+      return asset;
+    }
+
+    /// Answers streaming uploads by draining the request stream into
+    /// [requests], then completing with [respond].
+    void answerUploads(
+      List<List<StreamingUploadRequest>> requests,
+      Future<UploadResponse> Function(List<StreamingUploadRequest> sent)
+      respond,
+    ) {
+      when(() => client.streamingUpload(any())).thenAnswer((invocation) {
+        final stream =
+            invocation.positionalArguments.first
+                as Stream<StreamingUploadRequest>;
+        return FakeResponseFuture(
+          stream.toList().then((sent) {
+            requests.add(sent);
+            return respond(sent);
+          }),
+        );
+      });
+    }
+
+    setUpAll(
+      () => registerFallbackValue(const Stream<StreamingUploadRequest>.empty()),
+    );
+
+    group('uploadPhoto', () {
+      test(
+        'sends metadata then fixed-size chunks and reports progress',
+        () async {
+          final requests = <List<StreamingUploadRequest>>[];
+          answerUploads(
+            requests,
+            (sent) async => UploadResponse(
+              photo: Photo(objectId: sent.first.metadata.filename),
+            ),
+          );
+          final service = makeService(chunkSize: 4);
+          final asset = makeAsset(
+            'a1',
+            title: 'shot.png',
+            mimeType: 'image/png',
+            bytes: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+          );
+          final progress = <List<int>>[];
+
+          final response = await service.uploadPhoto(
+            asset,
+            directoryPrefix: 'trips',
+            onChunkProgress: (sent, total) => progress.add([sent, total]),
+          );
+
+          expect(response.photo.objectId, equals('trips/shot.png'));
+          final sent = requests.single;
+          expect(sent.first.metadata.filename, equals('trips/shot.png'));
+          expect(sent.first.metadata.contentType, equals('image/png'));
+          expect(
+            sent.skip(1).map((r) => r.chunk).toList(),
+            equals([
+              [1, 2, 3, 4],
+              [5, 6, 7, 8],
+              [9, 10],
+            ]),
+          );
+          expect(
+            progress,
+            equals([
+              [4, 10],
+              [8, 10],
+              [10, 10],
+            ]),
+          );
+        },
+      );
+
+      test(
+        'uses the id and JPEG defaults without title or mime type',
+        () async {
+          final requests = <List<StreamingUploadRequest>>[];
+          answerUploads(requests, (_) async => UploadResponse());
+          final service = makeService(chunkSize: 8);
+          final asset = makeAsset('a2', bytes: [1, 2, 3, 4, 5, 6, 7, 8]);
+
+          await service.uploadPhoto(asset, directoryPrefix: 'dir/');
+
+          final metadata = requests.single.first.metadata;
+          expect(metadata.filename, equals('dir/a2.jpg'));
+          expect(metadata.contentType, equals('image/jpeg'));
+          expect(requests.single.length, equals(2));
+        },
+      );
+
+      test('uploads to the root without a directory prefix', () async {
+        final requests = <List<StreamingUploadRequest>>[];
+        answerUploads(requests, (_) async => UploadResponse());
+        final service = makeService();
+        final asset = makeAsset('a3', title: 'x.jpg', bytes: [1]);
+
+        await service.uploadPhoto(asset, directoryPrefix: '');
+
+        expect(requests.single.first.metadata.filename, equals('x.jpg'));
+      });
+
+      test('throws UploadException when the file cannot be read', () async {
+        final service = makeService();
+
+        await expectLater(
+          service.uploadPhoto(makeAsset('a4')),
+          throwsA(
+            isA<UploadException>().having(
+              (e) => e.message,
+              'message',
+              'Failed to read photo data',
+            ),
+          ),
+        );
+      });
+
+      test('wraps gRPC errors in UploadException', () async {
+        final error = GrpcError.unavailable('down');
+        answerUploads([], (_) => Future.error(error));
+        final service = makeService();
+
+        await expectLater(
+          service.uploadPhoto(makeAsset('a5', title: 'x.jpg', bytes: [1, 2])),
+          throwsA(
+            isA<UploadException>()
+                .having((e) => e.message, 'message', 'gRPC error: down')
+                .having((e) => e.grpcError, 'grpcError', same(error)),
+          ),
+        );
+      });
+
+      test(
+        'throws UploadTimeoutException when the server is too slow',
+        () async {
+          final never = Completer<UploadResponse>();
+          answerUploads([], (_) => never.future);
+          final service = makeService(baseUploadTimeout: Duration.zero);
+
+          await expectLater(
+            service.uploadPhoto(
+              makeAsset('a6', title: 'slow.jpg', bytes: [1]),
+              directoryPrefix: 'd',
+            ),
+            throwsA(
+              isA<UploadTimeoutException>()
+                  .having((e) => e.objectId, 'objectId', 'd/slow.jpg')
+                  .having(
+                    (e) => e.message,
+                    'message',
+                    'Upload timed out after 1 seconds',
+                  ),
+            ),
+          );
+        },
+      );
+    });
+
+    group('uploadPhotos', () {
+      test('collects successes and failures and reports progress', () async {
+        answerUploads(
+          [],
+          (sent) async => UploadResponse(
+            photo: Photo(objectId: sent.first.metadata.filename),
+          ),
+        );
+        final service = makeService();
+        final good = makeAsset('g', title: 'good.jpg', bytes: [1]);
+        final missing = makeAsset('m', title: 'missing.jpg');
+        final progress = <List<int>>[];
+
+        final results = await service.uploadPhotos(
+          [good, missing],
+          directoryPrefix: 'p',
+          onProgress: (done, total) => progress.add([done, total]),
+        );
+
+        expect(results.map((r) => r.success), equals([true, false]));
+        expect(results.first.response!.photo.objectId, equals('p/good.jpg'));
+        expect(results.last.error, contains('Failed to read photo data'));
+        expect(
+          progress,
+          equals([
+            [1, 2],
+            [2, 2],
+          ]),
+        );
+      });
+
+      test('stops at the first timeout by default', () async {
+        answerUploads([], (_) => Completer<UploadResponse>().future);
+        final service = makeService(baseUploadTimeout: Duration.zero);
+        final progress = <List<int>>[];
+
+        final results = await service.uploadPhotos([
+          makeAsset('t1', title: 'a.jpg', bytes: [1]),
+          makeAsset('t2', title: 'b.jpg', bytes: [1]),
+        ], onProgress: (done, total) => progress.add([done, total]));
+
+        expect(results, hasLength(1));
+        expect(results.single.timedOut, isTrue);
+        expect(results.single.success, isFalse);
+        expect(
+          progress,
+          equals([
+            [1, 2],
+          ]),
+        );
+      });
+
+      test('continues after a timeout when stopOnTimeout is false', () async {
+        answerUploads([], (_) => Completer<UploadResponse>().future);
+        final service = makeService(baseUploadTimeout: Duration.zero);
+
+        final results = await service.uploadPhotos([
+          makeAsset('t1', title: 'a.jpg', bytes: [1]),
+          makeAsset('t2', title: 'b.jpg', bytes: [1]),
+        ], stopOnTimeout: false);
+
+        expect(results.map((r) => r.timedOut), equals([true, true]));
+      });
+    });
+
+    group('deleteUploadedPhotos', () {
+      test('deletes successful uploads and records failures', () async {
+        when(() => libraryClient.deletePhoto(any())).thenAnswer((invocation) {
+          final request =
+              invocation.positionalArguments.first as DeletePhotoRequest;
+          if (request.objectId == 'bad.jpg') {
+            return FakeResponseFuture.error(GrpcError.internal('boom'));
+          }
+          return FakeResponseFuture.value(DeletePhotoResponse(success: true));
+        });
+        final service = makeService();
+        final asset = makeAsset('d');
+
+        final results = await service.deleteUploadedPhotos([
+          UploadResult.success(
+            asset,
+            UploadResponse(photo: Photo(objectId: 'ok.jpg')),
+          ),
+          UploadResult.success(
+            asset,
+            UploadResponse(photo: Photo(objectId: 'bad.jpg')),
+          ),
+          UploadResult.failure(asset, 'skipped'),
+        ]);
+
+        expect(results, equals({'ok.jpg': true, 'bad.jpg': false}));
+        verify(() => libraryClient.deletePhoto(any())).called(2);
+      });
+    });
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -957,6 +1250,10 @@ void main() {
 // ---------------------------------------------------------------------------
 
 class MockAssetEntity extends Mock implements AssetEntity {}
+
+class MockByteServiceClient extends Mock implements ByteServiceClient {}
+
+class MockLibraryServiceClient extends Mock implements LibraryServiceClient {}
 
 /// A testable subclass of [UploadService] that overrides [makeBulkUploadCall]
 /// so tests can control the response stream and capture request messages

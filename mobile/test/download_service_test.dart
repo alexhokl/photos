@@ -1,8 +1,15 @@
 import 'dart:typed_data';
 
+import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:grpc/grpc.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:photos/proto/photos.pbgrpc.dart';
 import 'package:photos/services/download_service.dart';
+
+import 'helpers/fakes.dart';
+
+class MockByteServiceClient extends Mock implements ByteServiceClient {}
 
 void main() {
   group('DownloadResult', () {
@@ -257,6 +264,109 @@ void main() {
 
       onProgress(100, 0);
       expect(percentage, equals(0));
+    });
+  });
+
+  group('DownloadService.downloadPhoto', () {
+    late MockByteServiceClient client;
+    late DownloadService service;
+
+    setUpAll(() => registerFallbackValue(StreamingDownloadRequest()));
+
+    setUp(() {
+      client = MockByteServiceClient();
+      service = DownloadService(client: client);
+    });
+
+    tearDown(() => service.dispose());
+
+    void respondWith(Stream<StreamingDownloadResponse> stream) {
+      when(
+        () => client.streamingDownload(any()),
+      ).thenAnswer((_) => FakeResponseStream(stream));
+    }
+
+    test('combines chunks and reports progress against photo size', () async {
+      respondWith(
+        Stream.fromIterable([
+          StreamingDownloadResponse(
+            metadata: Photo(objectId: 'a/x.jpg', sizeBytes: Int64(5)),
+          ),
+          StreamingDownloadResponse(chunk: [1, 2, 3]),
+          StreamingDownloadResponse(chunk: [4, 5]),
+        ]),
+      );
+      final progress = <List<int>>[];
+
+      final result = await service.downloadPhoto(
+        'a/x.jpg',
+        onProgress: (received, total) => progress.add([received, total]),
+      );
+
+      expect(result.photo.objectId, equals('a/x.jpg'));
+      expect(result.data, equals([1, 2, 3, 4, 5]));
+      expect(
+        progress,
+        equals([
+          [3, 5],
+          [5, 5],
+        ]),
+      );
+      final request =
+          verify(() => client.streamingDownload(captureAny())).captured.single
+              as StreamingDownloadRequest;
+      expect(request.objectId, equals('a/x.jpg'));
+    });
+
+    test('does not report progress for chunks before metadata', () async {
+      respondWith(
+        Stream.fromIterable([
+          StreamingDownloadResponse(chunk: [9]),
+          StreamingDownloadResponse(metadata: Photo(objectId: 'x.jpg')),
+        ]),
+      );
+      var progressCalls = 0;
+
+      final result = await service.downloadPhoto(
+        'x.jpg',
+        onProgress: (_, _) => progressCalls++,
+      );
+
+      expect(result.data, equals([9]));
+      expect(progressCalls, equals(0));
+    });
+
+    test('throws when no metadata is received', () async {
+      respondWith(
+        Stream.fromIterable([
+          StreamingDownloadResponse(chunk: [1]),
+        ]),
+      );
+
+      await expectLater(
+        service.downloadPhoto('x.jpg'),
+        throwsA(
+          isA<DownloadException>().having(
+            (e) => e.message,
+            'message',
+            'No metadata received from server',
+          ),
+        ),
+      );
+    });
+
+    test('wraps gRPC errors in DownloadException', () async {
+      final error = GrpcError.notFound('missing');
+      respondWith(Stream.error(error));
+
+      await expectLater(
+        service.downloadPhoto('x.jpg'),
+        throwsA(
+          isA<DownloadException>()
+              .having((e) => e.message, 'message', 'gRPC error: missing')
+              .having((e) => e.grpcError, 'grpcError', same(error)),
+        ),
+      );
     });
   });
 }

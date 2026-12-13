@@ -67,7 +67,13 @@ class LibraryService {
   LibraryServiceClient get _client =>
       _cachedClient ??= LibraryServiceClient(_channel.channel);
 
-  LibraryService({this.host = _defaultHost, this.port = _defaultPort});
+  /// [client] replaces the gRPC client created on the channel; tests pass a
+  /// fake one.
+  LibraryService({
+    this.host = _defaultHost,
+    this.port = _defaultPort,
+    LibraryServiceClient? client,
+  }) : _cachedClient = client;
 
   /// List directories (prefixes) in the bucket
   /// If [recursive] is true, returns all nested directories

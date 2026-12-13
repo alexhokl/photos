@@ -3,6 +3,7 @@ import 'package:flutter_helper/format.dart';
 import 'package:photos/widgets/exif_format.dart';
 import 'package:photos/proto/photos.pb.dart';
 import 'package:photos/services/library_service.dart';
+import 'package:photos/services/service_factory.dart';
 import 'package:photos/widgets/settings_page.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -13,10 +14,14 @@ class CloudPhotoInfoView extends StatefulWidget {
   /// This is useful for testing or when the photo already has all required data.
   final bool skipFetch;
 
+  /// Creates the gRPC service used to fetch the photo details.
+  final ServiceFactory services;
+
   const CloudPhotoInfoView({
     super.key,
     required this.photo,
     this.skipFetch = false,
+    this.services = const ServiceFactory(),
   });
 
   @override
@@ -44,7 +49,10 @@ class _CloudPhotoInfoViewState extends State<CloudPhotoInfoView> {
     LibraryService? libraryService;
     try {
       final config = await BackendConfig.load();
-      libraryService = LibraryService(host: config.host, port: config.port);
+      libraryService = widget.services.createLibraryService(
+        host: config.host,
+        port: config.port,
+      );
       final photo = await libraryService.getPhoto(widget.photo.objectId);
       if (mounted) {
         setState(() {
@@ -71,7 +79,6 @@ class _CloudPhotoInfoViewState extends State<CloudPhotoInfoView> {
     }
   }
 
-
   String _formatLocation(double latitude, double longitude) {
     return '${latitude.toStringAsFixed(6)}, ${longitude.toStringAsFixed(6)}';
   }
@@ -83,9 +90,6 @@ class _CloudPhotoInfoViewState extends State<CloudPhotoInfoView> {
   String _getGoogleMapsUrl(double latitude, double longitude) {
     return 'https://www.google.com/maps?q=${latitude.toStringAsFixed(6)},${longitude.toStringAsFixed(6)}';
   }
-
-
-
 
   Future<void> _launchGoogleMaps(double latitude, double longitude) async {
     final url = Uri.parse(_getGoogleMapsUrl(latitude, longitude));

@@ -9,13 +9,23 @@ import 'package:photos/proto/photos.pb.dart';
 import 'package:photos/services/download_service.dart';
 import 'package:photos/services/library_service.dart';
 import 'package:photos/services/photo_cache_manager.dart';
+import 'package:photos/services/service_factory.dart';
 import 'package:photos/widgets/cloud_photo_info_view.dart';
 import 'package:photos/widgets/cloud_video_player.dart';
 import 'package:photos/widgets/index_keyed_maps.dart';
 import 'package:photos/widgets/settings_page.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:video_player/video_player.dart';
 
-enum CloudPhotoViewerAction { info, share, delete, download, copy, move, rename }
+enum CloudPhotoViewerAction {
+  info,
+  share,
+  delete,
+  download,
+  copy,
+  move,
+  rename,
+}
 
 /// Builds a share-able URL for [photo] that points at the raw-bytes HTTP
 /// endpoint (`/v1/photos/bytes/{object_id...}`).
@@ -29,7 +39,8 @@ String buildPhotoShareUrl(Photo photo, BackendConfig config) {
       ? photo.webpObjectId
       : photo.objectId;
   final scheme = config.scheme;
-  final portPart = (scheme == 'https' && config.proxyPort == 443) ||
+  final portPart =
+      (scheme == 'https' && config.proxyPort == 443) ||
           (scheme == 'http' && config.proxyPort == 80)
       ? ''
       : ':${config.proxyPort}';
@@ -72,12 +83,20 @@ class CloudPhotoViewer extends StatefulWidget {
   /// then advances to the next photo instead of closing.
   final void Function(String objectId)? onDeleted;
 
+  /// Creates the gRPC services the viewer and its dialogs use.
+  final ServiceFactory services;
+
+  /// Creates the players of video pages; see [CloudVideoPlayer].
+  final VideoPlayerController Function(Uri url)? createVideoController;
+
   const CloudPhotoViewer({
     super.key,
     required this.photos,
     required this.signedUrls,
     required this.initialIndex,
     this.onDeleted,
+    this.services = const ServiceFactory(),
+    this.createVideoController,
   });
 
   @override
@@ -212,7 +231,10 @@ class _CloudPhotoViewerState extends State<CloudPhotoViewer> {
     LibraryService? libraryService;
     try {
       final config = await BackendConfig.load();
-      libraryService = LibraryService(host: config.host, port: config.port);
+      libraryService = widget.services.createLibraryService(
+        host: config.host,
+        port: config.port,
+      );
       final deletedId = _currentPhoto.objectId;
       await libraryService.deletePhoto(deletedId);
       if (!mounted) return;
@@ -255,6 +277,7 @@ class _CloudPhotoViewerState extends State<CloudPhotoViewer> {
       barrierDismissible: false,
       builder: (dialogContext) => DownloadProgressDialog(
         photo: _currentPhoto,
+        services: widget.services,
         onComplete: (success, error) {
           Navigator.pop(dialogContext);
           if (success) {
@@ -286,6 +309,7 @@ class _CloudPhotoViewerState extends State<CloudPhotoViewer> {
       builder: (context) => _DirectoryPickerDialog(
         title: move ? 'Move to Directory' : 'Copy to Directory',
         actionLabel: move ? 'Move' : 'Copy',
+        services: widget.services,
       ),
     );
 
@@ -294,7 +318,10 @@ class _CloudPhotoViewerState extends State<CloudPhotoViewer> {
     LibraryService? libraryService;
     try {
       final config = await BackendConfig.load();
-      libraryService = LibraryService(host: config.host, port: config.port);
+      libraryService = widget.services.createLibraryService(
+        host: config.host,
+        port: config.port,
+      );
 
       final filename = _currentPhoto.objectId.split('/').last;
       final destPrefix = targetDirectory.endsWith('/')
@@ -393,7 +420,10 @@ class _CloudPhotoViewerState extends State<CloudPhotoViewer> {
     LibraryService? libraryService;
     try {
       final config = await BackendConfig.load();
-      libraryService = LibraryService(host: config.host, port: config.port);
+      libraryService = widget.services.createLibraryService(
+        host: config.host,
+        port: config.port,
+      );
       await libraryService.renamePhoto(objectId, newObjectId);
 
       if (mounted) {
@@ -435,7 +465,10 @@ class _CloudPhotoViewerState extends State<CloudPhotoViewer> {
         Navigator.push(
           context,
           MaterialPageRoute(
-            builder: (context) => CloudPhotoInfoView(photo: _currentPhoto),
+            builder: (context) => CloudPhotoInfoView(
+              photo: _currentPhoto,
+              services: widget.services,
+            ),
           ),
         );
         break;
@@ -476,6 +509,7 @@ class _CloudPhotoViewerState extends State<CloudPhotoViewer> {
         url: signedUrl,
         controller: _getVideoController(index),
         autoPlay: index == _currentIndex,
+        createController: widget.createVideoController,
       );
     }
 
@@ -594,10 +628,14 @@ class DownloadProgressDialog extends StatefulWidget {
   final Photo photo;
   final void Function(bool success, String? error) onComplete;
 
+  /// Creates the gRPC service used for the download.
+  final ServiceFactory services;
+
   const DownloadProgressDialog({
     super.key,
     required this.photo,
     required this.onComplete,
+    this.services = const ServiceFactory(),
   });
 
   @override
@@ -626,7 +664,10 @@ class _DownloadProgressDialogState extends State<DownloadProgressDialog> {
     DownloadService? downloadService;
     try {
       final config = await BackendConfig.load();
-      downloadService = DownloadService(host: config.host, port: config.port);
+      downloadService = widget.services.createDownloadService(
+        host: config.host,
+        port: config.port,
+      );
 
       final result = await downloadService.downloadPhoto(
         widget.photo.objectId,
@@ -696,17 +737,18 @@ class _DownloadProgressDialogState extends State<DownloadProgressDialog> {
       ),
     );
   }
-
 }
 
 /// Dialog for selecting a directory with free text input and autocomplete.
 class _DirectoryPickerDialog extends StatefulWidget {
   final String title;
   final String actionLabel;
+  final ServiceFactory services;
 
   const _DirectoryPickerDialog({
     required this.title,
     required this.actionLabel,
+    required this.services,
   });
 
   @override
@@ -738,7 +780,7 @@ class _DirectoryPickerDialogState extends State<_DirectoryPickerDialog> {
 
     try {
       final config = await BackendConfig.load();
-      final libraryService = LibraryService(
+      final libraryService = widget.services.createLibraryService(
         host: config.host,
         port: config.port,
       );

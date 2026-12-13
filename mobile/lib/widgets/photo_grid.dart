@@ -3,7 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:photo_manager/photo_manager.dart';
-import 'package:photos/services/library_service.dart';
+import 'package:photos/services/service_factory.dart';
 import 'package:photos/services/upload_service.dart';
 import 'package:photos/widgets/settings_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -62,6 +62,9 @@ class PhotoGrid extends StatefulWidget {
   final void Function(String? error)? onLoadError;
   final void Function(PhotoLoadProgress progress)? onLoadProgress;
 
+  /// Creates the gRPC services used for uploads and directory suggestions.
+  final ServiceFactory services;
+
   const PhotoGrid({
     super.key,
     this.onSelectionChanged,
@@ -69,6 +72,7 @@ class PhotoGrid extends StatefulWidget {
     this.onLoadingChanged,
     this.onLoadError,
     this.onLoadProgress,
+    this.services = const ServiceFactory(),
   });
 
   @override
@@ -521,7 +525,7 @@ class PhotoGridState extends State<PhotoGrid> {
     if (selectedPhotos.isEmpty) return;
 
     final config = await BackendConfig.load();
-    final uploadService = UploadService(
+    final uploadService = widget.services.createUploadService(
       host: config.host,
       port: config.port,
       baseUploadTimeout: Duration(seconds: config.uploadTimeoutSeconds),
@@ -558,6 +562,7 @@ class PhotoGridState extends State<PhotoGrid> {
     showDialog(
       context: context,
       builder: (dialogContext) => _UploadToDirectoryDialog(
+        services: widget.services,
         initialDirectory: lastDirectory,
         onDirectorySelected: (directory) async {
           Navigator.pop(dialogContext);
@@ -577,7 +582,7 @@ class PhotoGridState extends State<PhotoGrid> {
     if (selectedPhotos.isEmpty) return;
 
     final config = await BackendConfig.load();
-    final uploadService = UploadService(
+    final uploadService = widget.services.createUploadService(
       host: config.host,
       port: config.port,
       baseUploadTimeout: Duration(seconds: config.uploadTimeoutSeconds),
@@ -1223,9 +1228,11 @@ class _UploadProgressDialogState extends State<_UploadProgressDialog> {
 class _UploadToDirectoryDialog extends StatefulWidget {
   final void Function(String directory) onDirectorySelected;
   final String initialDirectory;
+  final ServiceFactory services;
 
   const _UploadToDirectoryDialog({
     required this.onDirectorySelected,
+    required this.services,
     this.initialDirectory = '',
   });
 
@@ -1260,7 +1267,7 @@ class _UploadToDirectoryDialogState extends State<_UploadToDirectoryDialog> {
 
     try {
       final config = await BackendConfig.load();
-      final libraryService = LibraryService(
+      final libraryService = widget.services.createLibraryService(
         host: config.host,
         port: config.port,
       );

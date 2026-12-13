@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:http/http.dart' as http;
 
@@ -37,16 +38,36 @@ class PhotoCacheManager {
     return _instance!;
   }
 
-  static CacheManager _createCacheManager() {
+  static CacheManager _createCacheManager({bool inMemory = false}) {
     _httpClient = httpClientFactory();
+    final fileService = HttpFileService(httpClient: _httpClient!);
     return CacheManager(
-      Config(
-        key,
-        stalePeriod: defaultStalePeriod,
-        maxNrOfCacheObjects: defaultMaxNrOfCacheObjects,
-        fileService: HttpFileService(httpClient: _httpClient!),
-      ),
+      inMemory
+          ? Config(
+              key,
+              stalePeriod: defaultStalePeriod,
+              maxNrOfCacheObjects: defaultMaxNrOfCacheObjects,
+              repo: NonStoringObjectProvider(),
+              fileSystem: MemoryCacheSystem(),
+              fileService: fileService,
+            )
+          : Config(
+              key,
+              stalePeriod: defaultStalePeriod,
+              maxNrOfCacheObjects: defaultMaxNrOfCacheObjects,
+              fileService: fileService,
+            ),
     );
+  }
+
+  /// Replaces [instance] with a cache manager that keeps the cached files
+  /// and their metadata in memory, for tests where the storage plugins
+  /// (path_provider, sqflite) are unavailable. Images are still fetched with
+  /// a client from [httpClientFactory].
+  @visibleForTesting
+  static void useInMemoryStorage() {
+    resetInstance();
+    _instance = _createCacheManager(inMemory: true);
   }
 
   /// Resets the cache manager instance.
