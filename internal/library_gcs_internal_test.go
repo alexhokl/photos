@@ -547,6 +547,9 @@ func TestSyncDatabase_RemovesDerivedRecords(t *testing.T) {
 	if !env.photoRecordExists(t, "d/a.jpg") {
 		t.Errorf("expected d/a.jpg to be kept")
 	}
+	if removed := lastSyncProgress(t, stream).GetRemoved(); removed != 1 {
+		t.Errorf("expected 1 removed but got %d", removed)
+	}
 }
 
 func TestUpdateWebp_WithFakeGCS(t *testing.T) {

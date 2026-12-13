@@ -1155,7 +1155,9 @@ func (s *LibraryServer) SyncDatabase(req *proto.SyncDatabaseRequest, stream grpc
 		}
 	}
 
-	// Remove objects that exist in DB but not in GCS
+	// Remove objects that exist in DB but not in GCS. gcsObjects excludes derived
+	// assets (WebP renditions, DNG previews, video thumbnails), so database records
+	// of derived assets are removed here as well.
 	totalRemove, err := inthelper.ToUint32(len(dbObjectMap))
 	if err != nil {
 		recordError(ctx, "SyncDatabase", codes.Internal)
@@ -1214,55 +1216,6 @@ func (s *LibraryServer) SyncDatabase(req *proto.SyncDatabaseRequest, stream grpc
 		}); err != nil {
 			return err
 		}
-	}
-
-	// Remove any derived objects (WebP renditions, DNG previews, video thumbnails)
-	// that exist in the database but should not be tracked as first-class photos.
-	// These are reported under the PHASE_REMOVE phase as part of the same pass.
-	for objectID, photoObject := range dbObjectMap {
-		if !isDerivedObjectID(objectID) {
-			continue
-		}
-		_, delSpan := startSpan(ctx, "db.delete_derived_photo")
-		if err := s.DB.Delete(&photoObject).Error; err != nil {
-			recordSpanError(delSpan, err)
-			slog.WarnContext(
-				ctx,
-				"failed to delete derived photo object during sync",
-				slog.String("object_id", objectID),
-				slog.String("error", err.Error()),
-			)
-			continue
-		}
-		endSpanOk(delSpan)
-
-		// Check if it's the last file in the directory
-		dir := ExtractDirectoryFromPath(objectID)
-		if dir != "" {
-			var count int64
-			_, countSpan := startSpan(ctx, "db.count_photos_in_directory")
-			if err := s.DB.Model(&database.PhotoObject{}).
-				Where("object_id LIKE ?", dir+"/%").
-				Count(&count).Error; err == nil && count == 0 {
-				endSpanOk(countSpan)
-				_, dirDelSpan := startSpan(ctx, "db.delete_directory")
-				if err := s.DB.Where("path = ?", dir).Delete(&database.PhotoDirectory{}).Error; err != nil {
-					recordSpanError(dirDelSpan, err)
-					slog.WarnContext(
-						ctx,
-						"failed to delete empty directory during sync",
-						slog.String("path", dir),
-						slog.String("error", err.Error()),
-					)
-				} else {
-					endSpanOk(dirDelSpan)
-				}
-			} else {
-				endSpanOk(countSpan)
-			}
-		}
-
-		removed++
 	}
 
 	// Update metadata for all objects if requested
