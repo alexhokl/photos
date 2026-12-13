@@ -576,6 +576,14 @@ func TestUpdateWebp_WithFakeGCS(t *testing.T) {
 	if len(stream.sent) != 5 {
 		t.Errorf("expected 4 progress messages and a summary but got %d messages", len(stream.sent))
 	}
+	for i, msg := range stream.sent {
+		if msg.GetTotal() != 4 {
+			t.Errorf("message %d: expected total 4 but got %d", i, msg.GetTotal())
+		}
+		if !msg.GetComplete() && msg.GetProcessed() != uint32(i+1) {
+			t.Errorf("message %d: expected processed %d but got %d", i, i+1, msg.GetProcessed())
+		}
+	}
 	if summary.GetGenerated() != 2 {
 		t.Errorf("expected 2 generated but got %d", summary.GetGenerated())
 	}

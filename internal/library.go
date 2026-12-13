@@ -1350,11 +1350,17 @@ func (s *LibraryServer) UpdateWebp(req *proto.UpdateWebpRequest, stream grpc.Ser
 	for _, obj := range eligible {
 		eligibleSet[obj.ObjectID] = struct{}{}
 	}
+	gcsOnlyMissingWebp := make([]string, 0, len(objectsMissingWebp))
+	for _, objectID := range objectsMissingWebp {
+		if _, ok := eligibleSet[objectID]; !ok {
+			gcsOnlyMissingWebp = append(gcsOnlyMissingWebp, objectID)
+		}
+	}
 
 	pause := time.Duration(req.GetPauseBetweenObjectsSeconds()) * time.Second
 
 	var generated, skipped, failed int
-	total, err := inthelper.ToUint32(len(eligible) + len(objectsMissingWebp))
+	total, err := inthelper.ToUint32(len(eligible) + len(gcsOnlyMissingWebp))
 	if err != nil {
 		recordError(ctx, "UpdateWebp", codes.Internal)
 		return status.Errorf(codes.Internal, "invalid object count: %v", err)
@@ -1373,7 +1379,7 @@ func (s *LibraryServer) UpdateWebp(req *proto.UpdateWebpRequest, stream grpc.Ser
 	// configured; this avoids a nil pointer dereference on the GCS client when
 	// the database has no eligible rows or the server is misconfigured.
 	var bucket *storage.BucketHandle
-	if (len(eligible) > 0 || len(objectsMissingWebp) > 0) && s.GCSClient != nil {
+	if (len(eligible) > 0 || len(gcsOnlyMissingWebp) > 0) && s.GCSClient != nil {
 		bucket = s.GCSClient.Bucket(s.BucketName)
 	}
 
@@ -1408,10 +1414,7 @@ func (s *LibraryServer) UpdateWebp(req *proto.UpdateWebpRequest, stream grpc.Ser
 		}
 	}
 
-	for _, objectID := range objectsMissingWebp {
-		if _, ok := eligibleSet[objectID]; ok {
-			continue
-		}
+	for _, objectID := range gcsOnlyMissingWebp {
 		processed++
 
 		status := s.generateWebpFromPath(ctx, bucket, objectID)
