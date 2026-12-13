@@ -30,6 +30,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  # Material Design widgets (formerly package:flutter/material.dart)
+  material_ui: ^1.13.0
 
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
@@ -48,7 +50,8 @@ dependencies:
 
   # For date formatting
   intl: ^0.20.0
-  cached_network_image: ^3.4.1
+  cached_network_image: ^4.1.1
+  flutter_cache_manager: ^3.6.0
   url_launcher: ^6.3.0
 
   # For accessing temporary directories
@@ -61,7 +64,7 @@ dependencies:
   image: ^4.8.0
 
   # For rendering markdown content
-  flutter_markdown: ^0.7.6
+  flutter_markdown_plus: ^1.1.0
 
   # Platform-native HTTP clients with HTTP/3 support
   cupertino_http: ^3.1.0
@@ -81,7 +84,7 @@ dependencies:
   flutter_helper:
     git:
       url: https://github.com/alexhokl/flutter-helper.git
-      ref: v0.1.0
+      ref: v0.2.0
 
 dev_dependencies:
   flutter_test:

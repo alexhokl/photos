@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_helper/format.dart';
 import 'package:photos/widgets/exif_format.dart';
 import 'package:photos/proto/photos.pb.dart';

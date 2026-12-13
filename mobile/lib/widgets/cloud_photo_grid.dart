@@ -1,5 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:photos/proto/photos.pb.dart';
 import 'package:photos/services/library_service.dart';
 import 'package:photos/services/photo_cache_manager.dart';
