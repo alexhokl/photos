@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/md5" // #nosec G501 -- MD5 is the GCS object checksum (attrs.MD5), not used for security
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"hash"
 	"io"
@@ -334,7 +335,7 @@ func (s *BytesServer) Download(ctx context.Context, req *proto.DownloadRequest) 
 	attrs, err := obj.Attrs(ctx)
 	if err != nil {
 		recordSpanError(attrsSpan, err)
-		if err == storage.ErrObjectNotExist {
+		if errors.Is(err, storage.ErrObjectNotExist) {
 			recordError(ctx, "Download", codes.NotFound)
 			return nil, status.Errorf(codes.NotFound, "object not found: %s", objectID)
 		}
@@ -964,7 +965,7 @@ func (s *BytesServer) StreamingDownload(req *proto.StreamingDownloadRequest, str
 	attrs, err := obj.Attrs(ctx)
 	if err != nil {
 		recordSpanError(attrsSpan, err)
-		if err == storage.ErrObjectNotExist {
+		if errors.Is(err, storage.ErrObjectNotExist) {
 			recordError(ctx, "StreamingDownload", codes.NotFound)
 			return status.Errorf(codes.NotFound, "object not found: %s", objectID)
 		}

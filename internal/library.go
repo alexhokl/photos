@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -131,7 +132,7 @@ func (s *LibraryServer) GetPhoto(ctx context.Context, req *proto.GetPhotoRequest
 	attrs, err := obj.Attrs(ctx)
 	if err != nil {
 		recordSpanError(gcsSpan, err)
-		if err == storage.ErrObjectNotExist {
+		if errors.Is(err, storage.ErrObjectNotExist) {
 			recordError(ctx, "GetPhoto", codes.NotFound)
 			return nil, status.Errorf(codes.NotFound, "photo not found in storage: %s", objectID)
 		}
@@ -319,7 +320,7 @@ func (s *LibraryServer) CopyPhoto(ctx context.Context, req *proto.CopyPhotoReque
 	attrs, err := copier.Run(ctx)
 	if err != nil {
 		recordSpanError(copySpan, err)
-		if err == storage.ErrObjectNotExist {
+		if errors.Is(err, storage.ErrObjectNotExist) {
 			recordError(ctx, "CopyPhoto", codes.NotFound)
 			return nil, status.Errorf(codes.NotFound, "source photo not found in storage: %s", sourceObjectID)
 		}
@@ -458,7 +459,7 @@ func (s *LibraryServer) RenamePhoto(ctx context.Context, req *proto.RenamePhotoR
 	attrs, err := copier.Run(ctx)
 	if err != nil {
 		recordSpanError(copySpan, err)
-		if err == storage.ErrObjectNotExist {
+		if errors.Is(err, storage.ErrObjectNotExist) {
 			recordError(ctx, "RenamePhoto", codes.NotFound)
 			return nil, status.Errorf(codes.NotFound, "source photo not found in storage: %s", sourceObjectID)
 		}
@@ -510,7 +511,7 @@ func (s *LibraryServer) RenamePhoto(ctx context.Context, req *proto.RenamePhotoR
 	_, srcDelSpan := startSpan(ctx, "gcs.delete_object")
 	if err := srcObj.Delete(ctx); err != nil {
 		recordSpanError(srcDelSpan, err)
-		if err != storage.ErrObjectNotExist {
+		if !errors.Is(err, storage.ErrObjectNotExist) {
 			slog.WarnContext(
 				ctx,
 				"failed to delete source photo from storage during rename",
@@ -941,7 +942,7 @@ func (s *LibraryServer) DeletePhoto(ctx context.Context, req *proto.DeletePhotoR
 	_, gcsDelSpan := startSpan(ctx, "gcs.delete_object")
 	if err := obj.Delete(ctx); err != nil {
 		recordSpanError(gcsDelSpan, err)
-		if err == storage.ErrObjectNotExist {
+		if errors.Is(err, storage.ErrObjectNotExist) {
 			slog.WarnContext(
 				ctx,
 				"photo not found in GCS, continuing with database deletion",
@@ -2152,7 +2153,7 @@ func (s *LibraryServer) UpdatePhotoMetadata(ctx context.Context, req *proto.Upda
 	_, err := obj.Update(ctx, attrsToUpdate)
 	if err != nil {
 		recordSpanError(gcsUpdateSpan, err)
-		if err == storage.ErrObjectNotExist {
+		if errors.Is(err, storage.ErrObjectNotExist) {
 			recordError(ctx, "UpdatePhotoMetadata", codes.NotFound)
 			return nil, status.Errorf(codes.NotFound, "photo not found in storage: %s", objectID)
 		}
@@ -2439,7 +2440,7 @@ func (s *LibraryServer) GetMarkdown(ctx context.Context, req *proto.GetMarkdownR
 	reader, err := obj.NewReader(ctx)
 	if err != nil {
 		recordSpanError(readSpan, err)
-		if err == storage.ErrObjectNotExist {
+		if errors.Is(err, storage.ErrObjectNotExist) {
 			recordError(ctx, "GetMarkdown", codes.NotFound)
 			return nil, status.Errorf(codes.NotFound, "markdown file not found in storage: %s", objectID)
 		}
@@ -2593,7 +2594,7 @@ func (s *LibraryServer) DeleteMarkdown(ctx context.Context, req *proto.DeleteMar
 	_, gcsDelSpan := startSpan(ctx, "gcs.delete_object")
 	if err := obj.Delete(ctx); err != nil {
 		recordSpanError(gcsDelSpan, err)
-		if err == storage.ErrObjectNotExist {
+		if errors.Is(err, storage.ErrObjectNotExist) {
 			slog.WarnContext(
 				ctx,
 				"markdown file not found in GCS, continuing with database deletion",
@@ -2707,7 +2708,7 @@ func (s *LibraryServer) GenerateVideoThumbnail(ctx context.Context, req *proto.G
 	reader, err := obj.NewReader(ctx)
 	if err != nil {
 		recordSpanError(readSpan, err)
-		if err == storage.ErrObjectNotExist {
+		if errors.Is(err, storage.ErrObjectNotExist) {
 			recordError(ctx, "GenerateVideoThumbnail", codes.NotFound)
 			return nil, status.Errorf(codes.NotFound, "video not found in storage: %s", objectID)
 		}
@@ -2880,7 +2881,7 @@ func (s *LibraryServer) GenerateDNGPreview(ctx context.Context, req *proto.Gener
 	reader, err := obj.NewReader(ctx)
 	if err != nil {
 		recordSpanError(readSpan, err)
-		if err == storage.ErrObjectNotExist {
+		if errors.Is(err, storage.ErrObjectNotExist) {
 			recordError(ctx, "GenerateDNGPreview", codes.NotFound)
 			return nil, status.Errorf(codes.NotFound, "DNG not found in storage: %s", objectID)
 		}
