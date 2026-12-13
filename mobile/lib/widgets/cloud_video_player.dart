@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_helper/format.dart';
+import 'package:photos/widgets/video_progress_bar.dart';
 import 'package:video_player/video_player.dart';
 
 /// Controller for CloudVideoPlayer that allows external control.
@@ -234,15 +235,7 @@ class _CloudVideoPlayerState extends State<CloudVideoPlayer> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     // Progress bar
-                    VideoProgressIndicator(
-                      _controller,
-                      allowScrubbing: true,
-                      colors: const VideoProgressColors(
-                        playedColor: Colors.white,
-                        bufferedColor: Colors.white38,
-                        backgroundColor: Colors.white24,
-                      ),
-                    ),
+                    VideoProgressBar(_controller),
                     const SizedBox(height: 8),
                     // Time display
                     Row(

@@ -26,12 +26,6 @@ class MyApp extends StatelessWidget {
     return MaterialApp(
       title: 'Photos',
       theme: themesFromSeed(Colors.cyan).light,
-      // flutter_markdown_plus, octo_image, photo_manager and video_player still
-      // read the legacy flutter/material Theme; remove the bridge once they
-      // depend on material_ui.
-      builder: (context, child) =>
-          // ignore: deprecated_member_use
-          MaterialUiCompatibilityBridge(child: child!),
       home: HomePage(title: 'Photos', services: services),
     );
   }

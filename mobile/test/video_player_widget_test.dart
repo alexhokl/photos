@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:photo_manager/photo_manager.dart';
 import 'package:photos/widgets/cloud_video_player.dart';
 import 'package:photos/widgets/device_video_player.dart';
+import 'package:photos/widgets/video_progress_bar.dart';
 import 'package:video_player/video_player.dart';
 
 import 'helpers/fakes.dart';
@@ -138,7 +139,7 @@ void main() {
         expect(find.byIcon(Icons.play_arrow), findsOneWidget);
         expect(find.text('00:00'), findsOneWidget);
         expect(find.text('01:05'), findsOneWidget);
-        expect(find.byType(VideoProgressIndicator), findsOneWidget);
+        expect(find.byType(VideoProgressBar), findsOneWidget);
 
         await tester.tap(find.byIcon(Icons.play_arrow));
         await tester.pump();

@@ -64,7 +64,7 @@ dependencies:
   image: ^4.8.0
 
   # For rendering markdown content
-  flutter_markdown_plus: ^1.1.0
+  gpt_markdown: ^1.4.2
 
   # Platform-native HTTP clients with HTTP/3 support
   cupertino_http: ^3.1.0

@@ -2,7 +2,7 @@ import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_helper/testing.dart';
-import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+import 'package:gpt_markdown/gpt_markdown.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:mocktail/mocktail.dart';
@@ -189,10 +189,9 @@ void main() {
           home: MarkdownViewerPage(markdown: '[x](https://a.test)'),
         ),
       );
-      final markdown = tester.widget<Markdown>(find.byType(Markdown));
+      final markdown = tester.widget<GptMarkdown>(find.byType(GptMarkdown));
 
-      markdown.onTapLink!('x', 'https://a.test', '');
-      markdown.onTapLink!('y', null, '');
+      markdown.onLinkTap!('https://a.test', 'x');
       await tester.pump();
 
       expect(
