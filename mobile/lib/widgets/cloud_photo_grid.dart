@@ -334,22 +334,6 @@ class CloudPhotoGridState extends State<CloudPhotoGrid> {
     _loadDirectory(prefix);
   }
 
-  void _navigateUp() {
-    if (_currentPrefix.isEmpty) return;
-
-    // Remove trailing slash, then find the last slash
-    final withoutTrailing = _currentPrefix.endsWith('/')
-        ? _currentPrefix.substring(0, _currentPrefix.length - 1)
-        : _currentPrefix;
-    final lastSlash = withoutTrailing.lastIndexOf('/');
-
-    if (lastSlash == -1) {
-      _loadDirectory('');
-    } else {
-      _loadDirectory(withoutTrailing.substring(0, lastSlash + 1));
-    }
-  }
-
   void _navigateToBreadcrumb(int segmentIndex) {
     final segments = _currentPrefix
         .split('/')

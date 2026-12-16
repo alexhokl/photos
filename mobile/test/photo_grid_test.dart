@@ -559,11 +559,9 @@ void main() {
     test(
       'retry does nothing when there is no error and loading is complete',
       () {
-        String? loadError;
-        var hasMorePhotos = false;
         var retryCalled = false;
 
-        bool retryLoading() {
+        bool retryLoading(String? loadError, {required bool hasMorePhotos}) {
           if (loadError == null || !hasMorePhotos) {
             return false;
           }
@@ -571,7 +569,7 @@ void main() {
           return true;
         }
 
-        final result = retryLoading();
+        final result = retryLoading(null, hasMorePhotos: false);
 
         expect(result, isFalse);
         expect(retryCalled, isFalse);
@@ -581,19 +579,17 @@ void main() {
     test(
       'retry starts loading when there is an error and more photos exist',
       () {
-        String? loadError = 'Network error';
-        var hasMorePhotos = true;
         var isLoadingAll = false;
 
-        bool retryLoading() {
-          if (!hasMorePhotos) {
+        bool retryLoading(String? loadError, {required bool hasMorePhotos}) {
+          if (loadError == null || !hasMorePhotos) {
             return false;
           }
           isLoadingAll = true;
           return true;
         }
 
-        final result = retryLoading();
+        final result = retryLoading('Network error', hasMorePhotos: true);
 
         expect(result, isTrue);
         expect(isLoadingAll, isTrue);
@@ -1190,7 +1186,7 @@ void _photoSelectionNotifierTests() {
         expect(ids, contains('photo1'));
         expect(ids, contains('photo2'));
         expect(
-          () => (ids as Set<String>).add('photo3'),
+          () => ids.add('photo3'),
           throwsUnsupportedError,
         );
       });

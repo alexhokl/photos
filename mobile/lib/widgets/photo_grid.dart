@@ -139,7 +139,6 @@ class PhotoGridState extends State<PhotoGrid> {
   static const int _pageSize = 50;
   int _currentPage = 0;
   bool _hasMorePhotos = true;
-  bool _isLoadingAll = false;
   AssetPathEntity? _primaryAlbum;
   final ScrollController _scrollController = ScrollController();
 
@@ -256,7 +255,6 @@ class PhotoGridState extends State<PhotoGrid> {
         _currentPage = 1;
         _hasMorePhotos = photos.length < totalCount;
         _isLoading = false;
-        _isLoadingAll = _hasMorePhotos;
         _totalPhotoCount = totalCount;
       });
 
@@ -274,7 +272,6 @@ class PhotoGridState extends State<PhotoGrid> {
       setState(() {
         _errorMessage = 'Failed to load photos: $e';
         _isLoading = false;
-        _isLoadingAll = false;
       });
       widget.onLoadingChanged?.call(false);
     }
@@ -384,7 +381,6 @@ class PhotoGridState extends State<PhotoGrid> {
         if (mounted) {
           setState(() {
             _loadError = 'Failed to load photos: $e';
-            _isLoadingAll = false;
           });
           widget.onLoadError?.call(_loadError);
           widget.onLoadingChanged?.call(false);
@@ -395,9 +391,6 @@ class PhotoGridState extends State<PhotoGrid> {
 
     // All photos loaded successfully, notify parent
     if (mounted) {
-      setState(() {
-        _isLoadingAll = false;
-      });
       widget.onLoadingChanged?.call(false);
     }
   }
@@ -414,7 +407,6 @@ class PhotoGridState extends State<PhotoGrid> {
       _errorMessage = null;
       _currentPage = 0;
       _hasMorePhotos = true;
-      _isLoadingAll = false;
       _primaryAlbum = null;
       _loadError = null;
       _totalPhotoCount = 0;
@@ -432,9 +424,6 @@ class PhotoGridState extends State<PhotoGrid> {
       return false;
     }
 
-    setState(() {
-      _isLoadingAll = true;
-    });
     widget.onLoadingChanged?.call(true);
     _loadAllRemainingPhotos();
     return true;
@@ -543,7 +532,7 @@ class PhotoGridState extends State<PhotoGrid> {
         deleteAfterUpload: config.deleteAfterUpload,
         onComplete: (results) async {
           await uploadService.dispose();
-          Navigator.pop(dialogContext);
+          if (dialogContext.mounted) Navigator.pop(dialogContext);
           _showUploadResults(results, config.deleteAfterUpload);
         },
       ),
@@ -600,7 +589,7 @@ class PhotoGridState extends State<PhotoGrid> {
         deleteAfterUpload: config.deleteAfterUpload,
         onComplete: (results) async {
           await uploadService.dispose();
-          Navigator.pop(dialogContext);
+          if (dialogContext.mounted) Navigator.pop(dialogContext);
           _showUploadResults(results, config.deleteAfterUpload);
         },
       ),
@@ -1056,7 +1045,6 @@ class _UploadProgressDialogState extends State<_UploadProgressDialog> {
   int _completed = 0;
   int _total = 0;
   String _currentFileName = '';
-  bool _isUploading = true;
   bool _isDeleting = false;
   bool _timedOut = false;
   List<UploadResult> _results = [];
@@ -1091,7 +1079,6 @@ class _UploadProgressDialogState extends State<_UploadProgressDialog> {
 
     setState(() {
       _results = results;
-      _isUploading = false;
       _timedOut = hasTimeout;
     });
 

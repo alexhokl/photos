@@ -65,8 +65,10 @@ tasks:
   lint:
     desc: Lint
     cmds:
-      - golangci-lint run
+      # No limits: by default, only 3 issues with the same text are shown.
+      - golangci-lint run --max-same-issues 0 --max-issues-per-linter 0
       - dart fix --dry-run
+      - cd mobile && flutter analyze --no-pub
 
   sec:
     desc: Security check

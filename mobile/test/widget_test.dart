@@ -198,17 +198,9 @@ void main() {
     });
 
     testWidgets('onSelectionChanged callback can be provided', (tester) async {
-      int? lastCount;
-
       await tester.pumpWidget(
         MaterialApp(
-          home: Scaffold(
-            body: PhotoGrid(
-              onSelectionChanged: (count) {
-                lastCount = count;
-              },
-            ),
-          ),
+          home: Scaffold(body: PhotoGrid(onSelectionChanged: (count) {})),
         ),
       );
 
@@ -534,17 +526,9 @@ void main() {
 
   group('PhotoGrid onLoadingChanged callback', () {
     testWidgets('onLoadingChanged callback can be provided', (tester) async {
-      bool? lastLoadingState;
-
       await tester.pumpWidget(
         MaterialApp(
-          home: Scaffold(
-            body: PhotoGrid(
-              onLoadingChanged: (isLoading) {
-                lastLoadingState = isLoading;
-              },
-            ),
-          ),
+          home: Scaffold(body: PhotoGrid(onLoadingChanged: (isLoading) {})),
         ),
       );
 
@@ -685,17 +669,9 @@ void main() {
 
   group('PhotoGrid onLoadError callback', () {
     testWidgets('onLoadError callback can be provided', (tester) async {
-      String? lastError;
-
       await tester.pumpWidget(
         MaterialApp(
-          home: Scaffold(
-            body: PhotoGrid(
-              onLoadError: (error) {
-                lastError = error;
-              },
-            ),
-          ),
+          home: Scaffold(body: PhotoGrid(onLoadError: (error) {})),
         ),
       );
 
@@ -799,29 +775,30 @@ void main() {
       expect(tooltip.message, equals(errorMessage));
     });
 
+    // Documents the conditional display logic of the app bar.
+    ({bool retryButton, bool loadingIndicator}) shown({
+      required String? deviceLoadError,
+      required bool isDeviceLoading,
+    }) => (
+      retryButton: deviceLoadError != null,
+      loadingIndicator: deviceLoadError == null && isDeviceLoading,
+    );
+
     test('error state shows retry button instead of loading indicator', () {
-      // Document the conditional display logic
-      String? deviceLoadError = 'Some error';
-      const isDeviceLoading = true;
+      final result = shown(
+        deviceLoadError: 'Some error',
+        isDeviceLoading: true,
+      );
 
-      // When there's an error, show retry button instead of loading indicator
-      final showRetryButton = deviceLoadError != null;
-      final showLoadingIndicator = deviceLoadError == null && isDeviceLoading;
-
-      expect(showRetryButton, isTrue);
-      expect(showLoadingIndicator, isFalse);
+      expect(result.retryButton, isTrue);
+      expect(result.loadingIndicator, isFalse);
     });
 
     test('clearing error allows loading indicator to show again', () {
-      String? deviceLoadError;
-      const isDeviceLoading = true;
+      final result = shown(deviceLoadError: null, isDeviceLoading: true);
 
-      // No error, show loading indicator
-      final showRetryButton = deviceLoadError != null;
-      final showLoadingIndicator = isDeviceLoading;
-
-      expect(showRetryButton, isFalse);
-      expect(showLoadingIndicator, isTrue);
+      expect(result.retryButton, isFalse);
+      expect(result.loadingIndicator, isTrue);
     });
 
     test('retry button is only shown on device tab', () {
@@ -856,66 +833,31 @@ void main() {
       expect(result, isA<bool>());
     });
 
+    // Mirrors the condition of PhotoGridState.retryLoading.
+    bool retryLoading(String? loadError, {required bool hasMorePhotos}) =>
+        loadError != null && hasMorePhotos;
+
     test('retryLoading returns false when no error', () {
-      // Simulate state where there's no error
-      String? loadError;
-      const hasMorePhotos = true;
-
-      bool retryLoading() {
-        if (loadError == null || !hasMorePhotos) {
-          return false;
-        }
-        return true;
-      }
-
-      expect(retryLoading(), isFalse);
+      expect(retryLoading(null, hasMorePhotos: true), isFalse);
     });
 
     test('retryLoading returns false when all photos loaded', () {
-      String? loadError = 'Some error';
-      const hasMorePhotos = false;
-
-      bool retryLoading() {
-        if (!hasMorePhotos) {
-          return false;
-        }
-        return true;
-      }
-
-      expect(retryLoading(), isFalse);
+      expect(retryLoading('Some error', hasMorePhotos: false), isFalse);
     });
 
     test(
       'retryLoading returns true when error exists and more photos available',
       () {
-        String? loadError = 'Network error';
-        const hasMorePhotos = true;
-
-        bool retryLoading() {
-          if (!hasMorePhotos) {
-            return false;
-          }
-          return true;
-        }
-
-        expect(retryLoading(), isTrue);
+        expect(retryLoading('Network error', hasMorePhotos: true), isTrue);
       },
     );
   });
 
   group('PhotoGrid onLoadProgress callback', () {
     testWidgets('onLoadProgress callback can be provided', (tester) async {
-      PhotoLoadProgress? lastProgress;
-
       await tester.pumpWidget(
         MaterialApp(
-          home: Scaffold(
-            body: PhotoGrid(
-              onLoadProgress: (progress) {
-                lastProgress = progress;
-              },
-            ),
-          ),
+          home: Scaffold(body: PhotoGrid(onLoadProgress: (progress) {})),
         ),
       );
 
@@ -1012,72 +954,60 @@ void main() {
       expect(progressText, equals('50/200'));
     });
 
+    // Documents the conditional display logic, in order of priority:
+    // error, progress text, spinner.
+    ({bool retryButton, bool progressText, bool spinner}) shown({
+      required bool isDeviceLoading,
+      required PhotoLoadProgress? progress,
+      required String? error,
+    }) => (
+      retryButton: error != null,
+      progressText: error == null && isDeviceLoading && progress != null,
+      spinner: error == null && isDeviceLoading && progress == null,
+    );
+
     test('progress indicator shows text when progress is available', () {
-      // Document the conditional display logic
-      const isDeviceLoading = true;
-      PhotoLoadProgress? deviceLoadProgress = const PhotoLoadProgress(
-        loaded: 50,
-        total: 200,
+      final result = shown(
+        isDeviceLoading: true,
+        progress: const PhotoLoadProgress(loaded: 50, total: 200),
+        error: null,
       );
-      String? deviceLoadError;
 
-      // Priority: error > progress text > spinner
-      final showRetryButton = deviceLoadError != null;
-      final showProgressText = !showRetryButton && isDeviceLoading;
-      final showSpinner =
-          !showRetryButton && isDeviceLoading && deviceLoadProgress == null;
-
-      expect(showRetryButton, isFalse);
-      expect(showProgressText, isTrue);
-      expect(showSpinner, isFalse);
+      expect(result.retryButton, isFalse);
+      expect(result.progressText, isTrue);
+      expect(result.spinner, isFalse);
     });
 
     test('spinner shows when loading but no progress yet', () {
-      const isDeviceLoading = true;
-      PhotoLoadProgress? deviceLoadProgress;
-      String? deviceLoadError;
+      final result = shown(isDeviceLoading: true, progress: null, error: null);
 
-      final showRetryButton = deviceLoadError != null;
-      final showProgressText =
-          !showRetryButton && isDeviceLoading && deviceLoadProgress != null;
-      final showSpinner = !showRetryButton && isDeviceLoading;
-
-      expect(showRetryButton, isFalse);
-      expect(showProgressText, isFalse);
-      expect(showSpinner, isTrue);
+      expect(result.retryButton, isFalse);
+      expect(result.progressText, isFalse);
+      expect(result.spinner, isTrue);
     });
 
     test('nothing shows when loading is complete', () {
-      const isDeviceLoading = false;
-      PhotoLoadProgress? deviceLoadProgress = const PhotoLoadProgress(
-        loaded: 200,
-        total: 200,
+      final result = shown(
+        isDeviceLoading: false,
+        progress: const PhotoLoadProgress(loaded: 200, total: 200),
+        error: null,
       );
-      String? deviceLoadError;
 
-      final showRetryButton = deviceLoadError != null;
-      final showProgressText = !showRetryButton && isDeviceLoading;
-      final showSpinner =
-          !showRetryButton && isDeviceLoading && deviceLoadProgress == null;
-
-      expect(showRetryButton, isFalse);
-      expect(showProgressText, isFalse);
-      expect(showSpinner, isFalse);
+      expect(result.retryButton, isFalse);
+      expect(result.progressText, isFalse);
+      expect(result.spinner, isFalse);
     });
 
     test('error takes priority over progress', () {
-      const isDeviceLoading = true;
-      PhotoLoadProgress? deviceLoadProgress = const PhotoLoadProgress(
-        loaded: 50,
-        total: 200,
+      final result = shown(
+        isDeviceLoading: true,
+        progress: const PhotoLoadProgress(loaded: 50, total: 200),
+        error: 'Some error',
       );
-      String? deviceLoadError = 'Some error';
 
-      final showRetryButton = deviceLoadError != null;
-      final showProgressText = !showRetryButton && isDeviceLoading;
-
-      expect(showRetryButton, isTrue);
-      expect(showProgressText, isFalse);
+      expect(result.retryButton, isTrue);
+      expect(result.progressText, isFalse);
+      expect(result.spinner, isFalse);
     });
   });
 

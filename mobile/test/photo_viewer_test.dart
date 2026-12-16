@@ -17,7 +17,7 @@ void main() {
 
     test('PhotoViewer scaffold should have black background', () {
       // Verify expected constant from source code
-      expect(Colors.black.value, equals(0xFF000000));
+      expect(Colors.black.toARGB32(), equals(0xFF000000));
     });
 
     test(
@@ -47,22 +47,18 @@ void main() {
       expect(scrollDirection, equals(Axis.horizontal));
     });
 
+    ScrollPhysics physicsFor({required bool isZoomed}) => isZoomed
+        ? const NeverScrollableScrollPhysics()
+        : const PageScrollPhysics();
+
     test('PageScrollPhysics is used when not zoomed', () {
       // When the photo is at 1.0 scale, PageScrollPhysics allows swiping
-      const isZoomed = false;
-      final physics = isZoomed
-          ? const NeverScrollableScrollPhysics()
-          : const PageScrollPhysics();
-      expect(physics, isA<PageScrollPhysics>());
+      expect(physicsFor(isZoomed: false), isA<PageScrollPhysics>());
     });
 
     test('NeverScrollableScrollPhysics is used when zoomed', () {
       // When the photo is zoomed in (>1.0 scale), swiping is disabled
-      const isZoomed = true;
-      final physics = isZoomed
-          ? const NeverScrollableScrollPhysics()
-          : const PageScrollPhysics();
-      expect(physics, isA<NeverScrollableScrollPhysics>());
+      expect(physicsFor(isZoomed: true), isA<NeverScrollableScrollPhysics>());
     });
 
     test('zoom threshold is slightly above 1.0', () {
@@ -80,11 +76,11 @@ void main() {
       expect(controller.value.getMaxScaleOnAxis(), equals(1.0));
 
       // Simulate zoom in
-      controller.value = Matrix4.identity()..scale(2.0);
+      controller.value = Matrix4.diagonal3Values(2.0, 2.0, 2.0);
       expect(controller.value.getMaxScaleOnAxis(), equals(2.0));
 
       // Simulate zoom out
-      controller.value = Matrix4.identity()..scale(0.5);
+      controller.value = Matrix4.diagonal3Values(0.5, 0.5, 0.5);
       expect(controller.value.getMaxScaleOnAxis(), equals(0.5));
 
       controller.dispose();
@@ -95,7 +91,7 @@ void main() {
       final controller = TransformationController();
 
       // Simulate zoomed state
-      controller.value = Matrix4.identity()..scale(3.0);
+      controller.value = Matrix4.diagonal3Values(3.0, 3.0, 3.0);
       expect(controller.value.getMaxScaleOnAxis(), equals(3.0));
 
       // Reset zoom
